@@ -280,12 +280,15 @@ class Aomark_For_WooCommerce_Catalog {
 			$term_id = absint( $queried->term_id );
 		}
 
+		// Public archive filters are intentionally crawlable, read-only URL state.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		$search = isset( $_GET['s'] ) && is_scalar( $_GET['s'] )
-			? self::sanitize_search( wp_unslash( (string) $_GET['s'] ) )
+			? self::sanitize_search( sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) )
 			: '';
 		$orderby = isset( $_GET['orderby'] ) && is_scalar( $_GET['orderby'] )
-			? self::sanitize_orderby( wp_unslash( (string) $_GET['orderby'] ) )
+			? self::sanitize_orderby( sanitize_key( wp_unslash( (string) $_GET['orderby'] ) ) )
 			: $settings['default_orderby'];
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		$page = max( 1, absint( get_query_var( 'paged', 1 ) ) );
 		if ( 1 === $page ) {
 			$page = max( 1, absint( get_query_var( 'page', 1 ) ) );
@@ -504,8 +507,8 @@ class Aomark_For_WooCommerce_Catalog {
 			'no_found_rows'          => false,
 			'update_post_meta_cache' => true,
 			'update_post_term_cache' => true,
-			'tax_query'              => $tax_query,
-			'meta_query'             => is_array( $meta_query ) ? $meta_query : array(),
+			'tax_query'              => $tax_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Required WooCommerce catalog visibility and taxonomy scope.
+			'meta_query'             => is_array( $meta_query ) ? $meta_query : array(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Reuses WooCommerce's native catalog policy.
 			'aomark_wc_search'       => $state['search'],
 		);
 
@@ -631,7 +634,7 @@ class Aomark_For_WooCommerce_Catalog {
 		}
 
 		$previous_product    = isset( $GLOBALS['product'] ) ? $GLOBALS['product'] : null;
-		$GLOBALS['product'] = $product;
+		$GLOBALS['product'] = $product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce templates require this core global.
 		try {
 		$permalink           = get_permalink( $product_id );
 		$terms               = get_the_terms( $product_id, $settings['taxonomy'] );
@@ -644,17 +647,20 @@ class Aomark_For_WooCommerce_Catalog {
 		echo '<article class="aomark-wc-product-card" data-product-id="' . esc_attr( $product_id ) . '">';
 
 		if ( $settings['show_image'] ) {
-			$image_link_attributes = $settings['show_title']
-				? ' tabindex="-1" aria-hidden="true"'
-				: ' aria-label="' . esc_attr(
+			echo '<div class="aomark-wc-product-card__media">';
+			echo '<a href="' . esc_url( $permalink ) . '"';
+			if ( $settings['show_title'] ) {
+				echo ' tabindex="-1" aria-hidden="true"';
+			} else {
+				echo ' aria-label="' . esc_attr(
 					sprintf(
 						/* translators: %s: product name. */
 						__( 'View %s', 'aomark-for-woocommerce' ),
 						$product->get_name()
 					)
 				) . '"';
-			echo '<div class="aomark-wc-product-card__media">';
-			echo '<a href="' . esc_url( $permalink ) . '"' . $image_link_attributes . '>';
+			}
+			echo '>';
 			echo wp_kses_post(
 				$product->get_image(
 					'woocommerce_thumbnail',
@@ -736,7 +742,7 @@ class Aomark_For_WooCommerce_Catalog {
 			if ( null === $previous_product ) {
 				unset( $GLOBALS['product'] );
 			} else {
-				$GLOBALS['product'] = $previous_product;
+				$GLOBALS['product'] = $previous_product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Restore the WooCommerce core global.
 			}
 		}
 	}
@@ -1075,9 +1081,9 @@ class Aomark_For_WooCommerce_Catalog {
 		$term_id     = absint( $term_id );
 
 		if ( $term_id > 0 && self::term_belongs_to_taxonomy( $term_id, $settings['taxonomy'] ) ) {
-			$description = term_description( $term_id, $settings['taxonomy'] );
+			$description = term_description( $term_id );
 		} elseif ( $settings['base_term_id'] > 0 ) {
-			$description = term_description( $settings['base_term_id'], $settings['taxonomy'] );
+			$description = term_description( $settings['base_term_id'] );
 		} elseif ( function_exists( 'wc_get_page_id' ) ) {
 			$shop_id = wc_get_page_id( 'shop' );
 			if ( $shop_id > 0 ) {
@@ -1410,7 +1416,7 @@ class Aomark_For_WooCommerce_Catalog {
 		}
 
 		$valid_taxonomies = apply_filters(
-			'woocommerce_change_term_counts',
+			'woocommerce_change_term_counts', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Applying WooCommerce's public core filter.
 			array( 'product_cat', 'product_tag', 'product_brand' )
 		);
 		if ( ! in_array( $settings['taxonomy'], (array) $valid_taxonomies, true ) ) {
@@ -1523,9 +1529,15 @@ class Aomark_For_WooCommerce_Catalog {
 	 * @return array
 	 */
 	private static function capture_passthrough_query() {
-		return self::sanitize_passthrough_query(
-			isset( $_GET ) && is_array( $_GET ) ? wp_unslash( $_GET ) : array()
-		);
+		/*
+		 * The current public URL is not a mutation. The complete input is unslashed
+		 * here, then immediately reduced to a bounded scalar allowlist below.
+		 */
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$query = isset( $_GET ) && is_array( $_GET ) ? wp_unslash( $_GET ) : array();
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		return self::sanitize_passthrough_query( $query );
 	}
 
 	/**
@@ -1693,10 +1705,19 @@ class Aomark_For_WooCommerce_Catalog {
 	 * @return string
 	 */
 	private static function post_scalar( $key ) {
+		/*
+		 * This public endpoint is intentionally nonce-free and read-only. Descriptor
+		 * bytes must remain unchanged until HMAC verification; visitor state is
+		 * bounded and sanitized by sanitize_state() before it reaches a query.
+		 */
+		// phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		if ( ! isset( $_POST[ $key ] ) || ! is_scalar( $_POST[ $key ] ) ) {
 			return '';
 		}
-		return (string) wp_unslash( $_POST[ $key ] );
+		$value = (string) wp_unslash( $_POST[ $key ] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		return $value;
 	}
 
 	/**

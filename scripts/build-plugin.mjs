@@ -27,14 +27,11 @@ export const REQUIRED_DIRECTORIES = Object.freeze([
 	'assets',
 	'includes',
 ]);
-export const OPTIONAL_DIRECTORIES = Object.freeze([
-	'languages',
-]);
+export const OPTIONAL_DIRECTORIES = Object.freeze([]);
 export const NPM_PACKAGE_FILES = Object.freeze([
 	'aomark-for-woocommerce.php',
 	'assets/',
 	'includes/',
-	'languages/',
 	'LICENSE',
 	'README.md',
 	'readme.txt',

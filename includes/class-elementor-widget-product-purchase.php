@@ -440,7 +440,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 		$previous_product = isset( $GLOBALS['product'] ) ? $GLOBALS['product'] : null;
 		$previous_post    = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
 		$product_post     = get_post( $product_id );
-		$GLOBALS['product'] = $product;
+		$GLOBALS['product'] = $product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce templates require this core global.
 		$GLOBALS['post']    = $product_post;
 		setup_postdata( $product_post );
 
@@ -494,7 +494,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 			if ( null === $previous_product ) {
 				unset( $GLOBALS['product'] );
 			} else {
-				$GLOBALS['product'] = $previous_product;
+				$GLOBALS['product'] = $previous_product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Restore the WooCommerce core global.
 			}
 		}
 	}

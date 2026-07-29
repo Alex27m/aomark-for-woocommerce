@@ -282,7 +282,15 @@ final class Aomark_For_WooCommerce_Plugin {
 	 * @return bool
 	 */
 	private static function active_widget_has_cart_shortcode() {
-		$sidebars = wp_get_sidebars_widgets();
+		$sidebars = get_option( 'sidebars_widgets', array() );
+		if ( ! is_array( $sidebars ) ) {
+			return false;
+		}
+		unset( $sidebars['array_version'] );
+		$sidebars = apply_filters(
+			'sidebars_widgets', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Preserve WordPress core widget-state filtering.
+			$sidebars
+		);
 		if ( ! is_array( $sidebars ) ) {
 			return false;
 		}
