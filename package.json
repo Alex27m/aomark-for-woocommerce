@@ -1,0 +1,27 @@
+{
+  "name": "aomark-for-woocommerce",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Development checks and deterministic release packaging for Aomark for WooCommerce.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "aomark-for-woocommerce.php",
+    "assets/",
+    "includes/",
+    "languages/",
+    "LICENSE",
+    "README.md",
+    "readme.txt"
+  ],
+  "scripts": {
+    "lint:js": "node --check scripts/build-plugin.mjs && node --check tests/static-contracts.mjs && node --check assets/js/catalog.js",
+    "test": "npm run test:static",
+    "test:static": "node tests/static-contracts.mjs",
+    "build": "node scripts/build-plugin.mjs",
+    "check": "npm run lint:js && npm run test:static && npm run build"
+  },
+  "license": "GPL-2.0-or-later"
+}

@@ -1,0 +1,131 @@
+name: Lint, contracts, and package
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aomark-woocommerce-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every action is pinned to a tag SHA verified against the upstream repository.
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }} syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.3', '8.5']
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@b604ade2a87db23f8871b7182e69ec5e75effb45 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Check PHP syntax
+        shell: bash
+        run: >
+          find . -type f -name '*.php'
+          ! -path './.git/*'
+          ! -path './.build/*'
+          ! -path './dist/*'
+          -print0
+          | sort -z
+          | xargs -0 -r -n1 php -l
+
+  javascript:
+    name: JavaScript syntax and static contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+
+      - name: Check JavaScript syntax
+        shell: bash
+        run: >
+          find assets scripts tests -type f
+          \( -name '*.js' -o -name '*.mjs' \)
+          -print0
+          | sort -z
+          | xargs -0 -r -n1 node --check
+
+      - name: Run static release contracts
+        run: npm run test:static
+
+  package:
+    name: Deterministic package and Plugin Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@b604ade2a87db23f8871b7182e69ec5e75effb45 # v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Build allowlisted release ZIP and checksum
+        run: npm run build
+
+      - name: Verify checksum and unpacked package
+        shell: bash
+        run: |
+          cd dist
+          sha256sum --check aomark-for-woocommerce.zip.sha256
+          cd ..
+
+          extract_dir="$(mktemp -d)"
+          unzip -q dist/aomark-for-woocommerce.zip -d "$extract_dir"
+          package_dir="$extract_dir/aomark-for-woocommerce"
+
+          test -f "$package_dir/aomark-for-woocommerce.php"
+          test -f "$package_dir/readme.txt"
+          test -f "$package_dir/LICENSE"
+          test "$(find "$extract_dir" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1
+
+          find "$package_dir" -type f -name '*.php' -print0 \
+            | sort -z \
+            | xargs -0 -r -n1 php -l
+          find "$package_dir" -type f -name '*.js' -print0 \
+            | sort -z \
+            | xargs -0 -r -n1 node --check
+
+          if find "$package_dir" -type f \
+            \( -name '.env*' -o -name '*.log' -o -name '*.map' -o -name '*.sql' -o -name '*.zip' \) \
+            -print -quit | grep -q .; then
+            echo "Generated, secret, or nested archive file found in release package." >&2
+            exit 1
+          fi
+
+          if grep -RIE --binary-files=without-match 'veltom|linkbuilding\.rs|bvq\.snh\.mybluehost\.me' "$package_dir"; then
+            echo "Legacy/client-specific trace found in release package." >&2
+            exit 1
+          fi
+
+      - name: Run WordPress Plugin Check
+        uses: wordpress/plugin-check-action@18573eb38f13543484a1f095672dae3849a4fbb0 # v1.1.6
+        with:
+          build-dir: './.build/aomark-for-woocommerce'

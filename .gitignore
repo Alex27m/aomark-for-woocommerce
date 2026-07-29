@@ -1,0 +1,34 @@
+# Operating-system and editor files.
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local configuration and credentials.
+.env
+.env.*
+!.env.example
+wp-config.php
+
+# Logs, caches, dependencies, coverage, and generated packages.
+*.log
+*.zip
+node_modules/
+.build/
+dist/
+coverage/
+.cache/
+.phpunit.result.cache
+.phpcs-cache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Site backups and database exports never belong in the source repository.
+*.sql
+*.sql.gz
+*.wpress
+*.tar
+*.tar.gz

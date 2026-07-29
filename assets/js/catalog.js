@@ -1,824 +1,759 @@
 (function () {
 	'use strict';
 
-	function ready(callback) {
-		if (document.readyState !== 'loading') {
-			callback();
-		} else {
-			document.addEventListener('DOMContentLoaded', callback);
+	var config = window.AomarkWooConfig || {};
+	var instances = new WeakMap();
+	var historyOwner = null;
+	var historyKey = 'aomarkWooCatalog';
+	var instanceRegistry = new Map();
+
+	function parseJson(value, fallback) {
+		try {
+			var parsed = JSON.parse(value);
+			return parsed && typeof parsed === 'object' ? parsed : fallback;
+		} catch (error) {
+			return fallback;
+		}
+	}
+
+	function cloneState(state) {
+		return {
+			page: Math.max(1, parseInt(state.page, 10) || 1),
+			term_id: Math.max(0, parseInt(state.term_id, 10) || 0),
+			search: typeof state.search === 'string' ? state.search : '',
+			orderby: typeof state.orderby === 'string' && state.orderby ? state.orderby : 'menu_order',
+		};
+	}
+
+	function statesEqual(left, right) {
+		if (!left || typeof left !== 'object' || !right || typeof right !== 'object') {
+			return false;
+		}
+		var a = cloneState(left || {});
+		var b = cloneState(right || {});
+		return (
+			a.page === b.page &&
+			a.term_id === b.term_id &&
+			a.search === b.search &&
+			a.orderby === b.orderby
+		);
+	}
+
+	function absoluteUrl(value) {
+		try {
+			return new URL(value, window.location.href).href;
+		} catch (error) {
+			return '';
 		}
 	}
 
 	function debounce(callback, delay) {
-		var timer = null;
+		var timeout = 0;
 		return function () {
 			var context = this;
 			var args = arguments;
-			window.clearTimeout(timer);
-			timer = window.setTimeout(function () {
+			window.clearTimeout(timeout);
+			timeout = window.setTimeout(function () {
 				callback.apply(context, args);
 			}, delay);
 		};
 	}
 
-	function getConfig() {
-		return window.VeltomCatalogConfig || {
-			ajaxUrl: '',
-			nonce: '',
-			i18n: {
-				loading: 'Učitavanje...',
-				error: 'Došlo je do greške. Pokušajte ponovo.'
-			}
-		};
-	}
-
-	function parseSettings(element) {
-		var raw = element.getAttribute('data-settings') || '{}';
-		try {
-			return JSON.parse(raw);
-		} catch (error) {
-			return {};
-		}
-	}
-
-	function supportsHistoryState() {
-		return !!(window.history && window.history.replaceState && window.history.pushState && window.URL && window.URLSearchParams);
-	}
-
-	function isPlainLeftClick(event) {
+	function isPlainPrimaryClick(event) {
 		return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 	}
 
-	function parsePositiveInt(value, fallback) {
-		var parsed = parseInt(value || '', 10);
-		return parsed > 0 ? parsed : (fallback || 0);
+	function getFocusable(container) {
+		if (!container) {
+			return [];
+		}
+
+		return Array.prototype.slice
+			.call(
+				container.querySelectorAll(
+					'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+				),
+			)
+			.filter(function (element) {
+				return !element.hidden && element.getAttribute('aria-hidden') !== 'true' && element.offsetParent !== null;
+			});
 	}
 
-	function replaceFragments(fragments) {
-		if (!fragments || typeof fragments !== 'object') {
+	function historyPayload(instance, state) {
+		var current = window.history.state && typeof window.history.state === 'object'
+			? Object.assign({}, window.history.state)
+			: {};
+		var catalogs = current[historyKey] && typeof current[historyKey] === 'object'
+			? Object.assign({}, current[historyKey])
+			: {};
+		catalogs[instance.id] = cloneState(state);
+		current[historyKey] = catalogs;
+		return current;
+	}
+
+	function assignHistoryOwner(instance) {
+		if (!historyOwner || !historyOwner.root.isConnected) {
+			historyOwner = instance;
+			instance.root.setAttribute('data-history-owner', 'true');
+			instance.seedHistory();
+		}
+	}
+
+	function releaseHistoryOwner(instance) {
+		if (historyOwner !== instance) {
 			return;
 		}
 
-		if (window.jQuery) {
-			window.jQuery.each(fragments, function (selector, html) {
-				window.jQuery(selector).replaceWith(html);
-			});
-			window.jQuery(document.body).trigger('wc_fragments_refreshed');
-			return;
-		}
-
-		Object.keys(fragments).forEach(function (selector) {
-			var nodes;
-			try {
-				nodes = document.querySelectorAll(selector);
-			} catch (error) {
-				return;
-			}
-
-			nodes.forEach(function (node) {
-				var temp = document.createElement('div');
-				temp.innerHTML = fragments[selector];
-				if (temp.firstElementChild) {
-					node.replaceWith(temp.firstElementChild.cloneNode(true));
+		historyOwner = null;
+		window.setTimeout(function () {
+			instanceRegistry.forEach(function (candidate) {
+				if (!historyOwner && candidate.root.isConnected) {
+					assignHistoryOwner(candidate);
 				}
 			});
-		});
+		}, 0);
 	}
 
-	var floatingTooltip = null;
-	var floatingTooltipTimer = null;
-
-	function getFloatingTooltip() {
-		if (floatingTooltip) {
-			return floatingTooltip;
-		}
-
-		floatingTooltip = document.createElement('div');
-		floatingTooltip.className = 'veltom-catalog-tooltip';
-		floatingTooltip.setAttribute('role', 'status');
-		floatingTooltip.setAttribute('aria-live', 'polite');
-		floatingTooltip.setAttribute('aria-hidden', 'true');
-		document.body.appendChild(floatingTooltip);
-
-		return floatingTooltip;
+	function Catalog(root) {
+		this.root = root;
+		this.id = root.getAttribute('data-instance-id') || 'catalog';
+		this.descriptor = root.getAttribute('data-descriptor') || '';
+		this.signature = root.getAttribute('data-signature') || '';
+		this.state = cloneState(parseJson(root.getAttribute('data-state') || '{}', {}));
+		this.requestController = null;
+		this.lifecycleController = new AbortController();
+		this.requestSequence = 0;
+		this.searchSessionCommitted = false;
+		this.drawerOpen = false;
+		this.lastFocusedElement = null;
+		this.inertedBackground = [];
+		this.mobileBreakpoint = Math.max(320, parseInt(root.getAttribute('data-mobile-breakpoint'), 10) || 767);
+		this.mobileMedia = window.matchMedia('(max-width: ' + this.mobileBreakpoint + 'px)');
+		this.results = root.querySelector('.aomark-wc-catalog__results');
+		this.resultsHeading = root.querySelector('.aomark-wc-catalog__results-heading');
+		this.status = root.querySelector('.aomark-wc-catalog__status');
+		this.notice = root.querySelector('.aomark-wc-catalog__notice');
+		this.filters = root.querySelector('.aomark-wc-catalog__filters');
+		this.overlay = root.querySelector('.aomark-wc-catalog__overlay');
+		this.filterToggle = root.querySelector('.aomark-wc-catalog__filters-toggle');
+		this.filterClose = root.querySelector('.aomark-wc-catalog__filters-close');
+		this.root.classList.add('aomark-wc-has-js');
+		this.bind();
+		this.syncResponsiveMode();
+		assignHistoryOwner(this);
+		instanceRegistry.set(this.id, this);
 	}
 
-	function hideElementTooltip() {
-		var tooltip = getFloatingTooltip();
-
-		window.clearTimeout(floatingTooltipTimer);
-		tooltip.classList.remove('is-visible', 'is-below', 'is-toast');
-		tooltip.setAttribute('aria-hidden', 'true');
-	}
-
-	function normaliseTooltipMessage(message, fallback) {
-		var value = String(message || '').trim();
-
-		if (!value || value === '✓' || value === '✔') {
-			return fallback || 'Dodato!';
-		}
-
-		return value;
-	}
-
-	function showElementTooltip(element, message, duration) {
-		var tooltip;
-		var rect;
-		var tooltipRect;
-		var viewportWidth;
-		var viewportHeight;
-		var margin = 8;
-		var gap = 10;
-		var center;
-		var left;
-		var top;
-		var arrowLeft;
-
-		if (!element || !message) {
-			return;
-		}
-
-		window.clearTimeout(floatingTooltipTimer);
-		window.clearTimeout(element.veltomTooltipTimer);
-
-		tooltip = getFloatingTooltip();
-		tooltip.textContent = message;
-		tooltip.classList.remove('is-visible', 'is-below', 'is-toast');
-		tooltip.style.left = '0px';
-		tooltip.style.top = '0px';
-		tooltip.style.setProperty('--veltom-tooltip-arrow-left', '50%');
-		tooltip.setAttribute('aria-hidden', 'false');
-
-		viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
-		viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-
-		if (viewportWidth && viewportWidth < 480) {
-			tooltip.classList.add('is-toast', 'is-visible');
-			tooltip.style.left = '50%';
-			tooltip.style.top = Math.max(margin, viewportHeight - 84) + 'px';
-
-			if (duration !== 0) {
-				floatingTooltipTimer = window.setTimeout(hideElementTooltip, duration || 1700);
-				element.veltomTooltipTimer = floatingTooltipTimer;
-			}
-			return;
-		}
-
-		tooltip.classList.add('is-visible');
-
-		rect = element.getBoundingClientRect();
-		tooltipRect = tooltip.getBoundingClientRect();
-		center = rect.left + rect.width / 2;
-		left = center - tooltipRect.width / 2;
-		left = Math.max(margin, Math.min(left, viewportWidth - tooltipRect.width - margin));
-		top = rect.top - tooltipRect.height - gap;
-
-		if (top < margin) {
-			top = rect.bottom + gap;
-			tooltip.classList.add('is-below');
-		}
-
-		arrowLeft = center - left;
-		arrowLeft = Math.max(12, Math.min(arrowLeft, tooltipRect.width - 12));
-
-		tooltip.style.left = Math.round(left) + 'px';
-		tooltip.style.top = Math.round(top) + 'px';
-		tooltip.style.setProperty('--veltom-tooltip-arrow-left', Math.round(arrowLeft) + 'px');
-
-		if (duration !== 0) {
-			floatingTooltipTimer = window.setTimeout(hideElementTooltip, duration || 1700);
-			element.veltomTooltipTimer = floatingTooltipTimer;
-		}
-	}
-
-	function isFromInsideElement(event, element) {
-		var relatedTarget = event.relatedTarget;
-
-		return relatedTarget && (relatedTarget === element || element.contains(relatedTarget));
-	}
-
-	function getOptionsTooltipButton(event, root) {
-		var button = event.target.closest('.veltom-catalog-card__cart-button--options');
-
-		if (!button || !root.contains(button)) {
-			return null;
-		}
-
-		return button;
-	}
-
-
-	function Catalog(element) {
-		this.element = element;
-		this.settings = parseSettings(element);
-		this.state = {
-			page: parseInt(element.getAttribute('data-page') || '1', 10),
-			category: parseInt(element.getAttribute('data-category') || '0', 10),
-			search: '',
-			sorting: element.getAttribute('data-sorting') || this.settings.default_sorting || 'menu_order',
-			categoryUrl: ''
-		};
-		this.pushNextHistoryState = false;
-
-		this.productsTarget = element.querySelector('[data-veltom-products]');
-		this.resultCountTarget = element.querySelector('[data-veltom-result-count]');
-		this.paginationTarget = element.querySelector('[data-veltom-pagination]');
-		this.archiveDescriptionTarget = element.querySelector('[data-veltom-archive-description]');
-		this.externalDescriptionTarget = null;
-		this.searchForm = element.querySelector('.veltom-catalog__search');
-		this.searchInput = element.querySelector('.veltom-catalog__search-input');
-		this.sortingSelect = element.querySelector('.veltom-catalog__sorting-select');
-		this.filterToggle = element.querySelector('.veltom-catalog__mobile-filter-toggle');
-		this.filterOverlay = element.querySelector('.veltom-catalog__mobile-filter-overlay');
-		this.filterClose = element.querySelector('.veltom-catalog__filters-close');
-
-		this.init();
-	}
-
-
-
-	Catalog.prototype.getExternalDescriptionTarget = function () {
-		var selector = String(this.settings.external_description_selector || '').trim();
-
-		if (!selector) {
-			return null;
-		}
-
-		try {
-			return document.querySelector(selector);
-		} catch (error) {
-			return null;
-		}
-	};
-
-	Catalog.prototype.getCategoryUrl = function (category) {
-		var selector = '.veltom-catalog__category-button[data-category="' + String(parseInt(category || 0, 10)) + '"]';
-		var link = this.element.querySelector(selector);
-
-		if (!link) {
-			return '';
-		}
-
-		return link.getAttribute('data-category-url') || link.getAttribute('href') || '';
-	};
-
-	Catalog.prototype.applyState = function (state) {
-		if (!state) {
-			return;
-		}
-
-		this.state.category = parsePositiveInt(state.category, 0);
-		this.state.page = parsePositiveInt(state.page, 1);
-		this.state.search = String(state.search || '').trim();
-		this.state.sorting = state.sorting || this.settings.default_sorting || 'menu_order';
-		this.state.categoryUrl = state.categoryUrl || this.getCategoryUrl(this.state.category);
-
-		if (this.searchInput) {
-			this.searchInput.value = this.state.search;
-		}
-
-		if (this.sortingSelect) {
-			this.sortingSelect.value = this.state.sorting;
-		}
-
-		this.updateActiveCategory();
-	};
-
-	Catalog.prototype.init = function () {
+	Catalog.prototype.bind = function () {
 		var self = this;
+		var signal = this.lifecycleController.signal;
 
-		this.state.categoryUrl = this.getCategoryUrl(this.state.category) || window.location.href;
-		this.externalDescriptionTarget = this.getExternalDescriptionTarget();
+		this.root.addEventListener(
+			'click',
+			function (event) {
+				var category = event.target.closest('.aomark-wc-catalog__category-link');
+				if (category && self.root.contains(category) && isPlainPrimaryClick(event)) {
+					event.preventDefault();
+					var termId = Math.max(0, parseInt(category.getAttribute('data-term-id'), 10) || 0);
+					self.searchSessionCommitted = false;
+					self.closeDrawer(true);
+					self.query(
+						Object.assign({}, self.state, { term_id: termId, page: 1 }),
+						{ history: 'push', focusResults: true },
+					);
+					return;
+				}
+
+				var pageLink = event.target.closest('.aomark-wc-catalog__page[data-page]');
+				if (pageLink && self.root.contains(pageLink) && isPlainPrimaryClick(event)) {
+					event.preventDefault();
+					var page = Math.max(1, parseInt(pageLink.getAttribute('data-page'), 10) || 1);
+					self.searchSessionCommitted = false;
+					self.query(Object.assign({}, self.state, { page: page }), {
+						history: 'push',
+						focusResults: true,
+					});
+				}
+			},
+			{ signal: signal },
+		);
+
+		this.root.addEventListener(
+			'submit',
+			function (event) {
+				if (event.target.matches('.aomark-wc-catalog__search')) {
+					event.preventDefault();
+					var input = event.target.querySelector('.aomark-wc-catalog__search-input');
+					self.searchSessionCommitted = false;
+					self.query(
+						Object.assign({}, self.state, { search: input ? input.value.trim() : '', page: 1 }),
+						{ history: 'push', focusResults: true },
+					);
+					return;
+				}
+
+				if (event.target.matches('.aomark-wc-catalog__sorting')) {
+					event.preventDefault();
+					var select = event.target.querySelector('.aomark-wc-catalog__sorting-select');
+					self.searchSessionCommitted = false;
+					self.query(
+						Object.assign({}, self.state, { orderby: select ? select.value : 'menu_order', page: 1 }),
+						{ history: 'push', focusResults: true },
+					);
+				}
+			},
+			{ signal: signal },
+		);
+
+		this.root.addEventListener(
+			'change',
+			function (event) {
+				if (!event.target.matches('.aomark-wc-catalog__sorting-select')) {
+					return;
+				}
+				self.searchSessionCommitted = false;
+				self.query(
+					Object.assign({}, self.state, { orderby: event.target.value, page: 1 }),
+					{ history: 'push', focusResults: true },
+				);
+			},
+			{ signal: signal },
+		);
+
+		var searchInput = this.root.querySelector('.aomark-wc-catalog__search-input');
+		if (searchInput) {
+			searchInput.addEventListener(
+				'input',
+				debounce(function () {
+					var commit = self.searchSessionCommitted ? 'replace' : 'push';
+					self.query(
+						Object.assign({}, self.state, { search: searchInput.value.trim(), page: 1 }),
+						{ history: commit, focusResults: false, searchSession: true },
+					);
+				}, 350),
+				{ signal: signal },
+			);
+			searchInput.addEventListener(
+				'blur',
+				function () {
+					self.searchSessionCommitted = false;
+				},
+				{ signal: signal },
+			);
+		}
 
 		if (this.filterToggle) {
-			this.filterToggle.addEventListener('click', function () {
-				self.openMobileFilters();
-			});
+			this.filterToggle.addEventListener('click', function () { self.openDrawer(); }, { signal: signal });
 		}
-
-		if (this.filterOverlay) {
-			this.filterOverlay.addEventListener('click', function () {
-				self.closeMobileFilters();
-			});
-		}
-
 		if (this.filterClose) {
-			this.filterClose.addEventListener('click', function () {
-				self.closeMobileFilters();
-			});
+			this.filterClose.addEventListener('click', function () { self.closeDrawer(true); }, { signal: signal });
+		}
+		if (this.overlay) {
+			this.overlay.addEventListener('click', function () { self.closeDrawer(true); }, { signal: signal });
+		}
+		if (this.filters) {
+			this.filters.addEventListener('keydown', function (event) { self.handleDrawerKeydown(event); }, { signal: signal });
 		}
 
-		document.addEventListener('keydown', function (event) {
-			if (event.key === 'Escape' && self.element.classList.contains('is-filter-open')) {
-				self.closeMobileFilters();
-			}
-		});
-
-		window.addEventListener('popstate', function (event) {
-			var historyState = event.state || {};
-			if (!historyState.veltomCatalog || historyState.id !== self.element.id || !historyState.catalogState) {
-				return;
-			}
-
-			self.applyState(historyState.catalogState);
-			self.fetch(false, false);
-		});
-
-		if (this.searchForm) {
-			this.searchForm.addEventListener('submit', function (event) {
-				event.preventDefault();
-				self.state.search = self.searchInput ? self.searchInput.value.trim() : '';
-				self.state.page = 1;
-				self.fetch();
-			});
-		}
-
-		if (this.searchInput) {
-			this.searchInput.addEventListener('input', debounce(function () {
-				self.state.search = self.searchInput.value.trim();
-				self.state.page = 1;
-				self.fetch();
-			}, 380));
-		}
-
-		this.element.addEventListener('mouseover', function (event) {
-			var optionsButton = getOptionsTooltipButton(event, self.element);
-
-			if (!optionsButton || isFromInsideElement(event, optionsButton)) {
-				return;
-			}
-
-			showElementTooltip(optionsButton, optionsButton.getAttribute('data-tooltip') || 'Izaberite opciju', 0);
-		});
-
-		this.element.addEventListener('mouseout', function (event) {
-			var optionsButton = getOptionsTooltipButton(event, self.element);
-
-			if (!optionsButton || isFromInsideElement(event, optionsButton)) {
-				return;
-			}
-
-			hideElementTooltip();
-		});
-
-		this.element.addEventListener('focusin', function (event) {
-			var optionsButton = getOptionsTooltipButton(event, self.element);
-
-			if (!optionsButton) {
-				return;
-			}
-
-			showElementTooltip(optionsButton, optionsButton.getAttribute('data-tooltip') || 'Izaberite opciju', 0);
-		});
-
-		this.element.addEventListener('focusout', function (event) {
-			var optionsButton = getOptionsTooltipButton(event, self.element);
-
-			if (!optionsButton || isFromInsideElement(event, optionsButton)) {
-				return;
-			}
-
-			hideElementTooltip();
-		});
-
-		this.element.addEventListener('click', function (event) {
-			var cartButton = event.target.closest('.veltom-catalog-card__cart-button--ajax');
-			if (cartButton && self.element.contains(cartButton)) {
-				event.preventDefault();
-				self.addToCart(cartButton);
-				return;
-			}
-
-			var optionsButton = event.target.closest('.veltom-catalog-card__cart-button--options');
-			if (optionsButton && self.element.contains(optionsButton)) {
-				event.preventDefault();
-				showElementTooltip(optionsButton, optionsButton.getAttribute('data-tooltip') || 'Izaberite opciju', 1500);
-
-				if (optionsButton.href) {
-					if (optionsButton.target === '_blank') {
-						window.open(optionsButton.href, '_blank', 'noopener');
-					} else {
-						window.location.href = optionsButton.href;
-					}
-				}
-
-				return;
-			}
-
-			var categoryButton = event.target.closest('.veltom-catalog__category-button');
-			if (categoryButton && self.element.contains(categoryButton)) {
-				var category = parseInt(categoryButton.getAttribute('data-category') || '0', 10);
-				var categoryUrl = categoryButton.getAttribute('data-category-url') || categoryButton.getAttribute('href') || '';
-
-				if (!isPlainLeftClick(event)) {
-					return;
-				}
-
-				// On product category archives, the "all categories" link should go back to the real shop archive.
-				if (category === 0 && parseInt(self.settings.base_category_id || 0, 10) > 0 && categoryUrl) {
-					return;
-				}
-
-				event.preventDefault();
-				self.state.category = category;
-				self.state.categoryUrl = categoryUrl;
-				self.state.page = 1;
-				self.pushNextHistoryState = true;
-				self.updateActiveCategory(categoryButton);
-				self.closeMobileFilters();
-				self.fetch();
-				return;
-			}
-
-			var paginationButton = event.target.closest('.veltom-catalog__pagination-button');
-			if (paginationButton && self.element.contains(paginationButton)) {
-				event.preventDefault();
-				var page = parseInt(paginationButton.getAttribute('data-page') || '1', 10);
-				if (!paginationButton.classList.contains('is-active') && page > 0) {
-					self.state.page = page;
-					self.fetch(true);
-				}
-			}
-		});
-
-		if (this.sortingSelect) {
-			this.sortingSelect.addEventListener('change', function () {
-				self.state.sorting = self.sortingSelect.value;
-				self.state.page = 1;
-				self.fetch();
-			});
-		}
-
-		if (!this.restoreStateFromUrl()) {
-			this.updateActiveCategory();
+		var mediaListener = function () { self.syncResponsiveMode(); };
+		if (typeof this.mobileMedia.addEventListener === 'function') {
+			this.mobileMedia.addEventListener('change', mediaListener, { signal: signal });
+		} else if (typeof this.mobileMedia.addListener === 'function') {
+			this.mobileMedia.addListener(mediaListener);
+			signal.addEventListener('abort', function () { self.mobileMedia.removeListener(mediaListener); });
 		}
 	};
 
+	Catalog.prototype.seedHistory = function () {
+		if (historyOwner !== this) {
+			return;
+		}
+		var initialUrl = this.root.getAttribute('data-state-url') || window.location.href;
+		window.history.replaceState(historyPayload(this, this.state), document.title, initialUrl);
+	};
 
-	Catalog.prototype.openMobileFilters = function () {
-		this.element.classList.add('is-filter-open');
+	Catalog.prototype.commitHistory = function (mode, url) {
+		if (historyOwner !== this || mode === 'none' || !url) {
+			return;
+		}
 
+		var current = window.history.state && window.history.state[historyKey];
+		var currentState = current && current[this.id] ? current[this.id] : null;
+		if (statesEqual(currentState, this.state) && absoluteUrl(url) === absoluteUrl(window.location.href)) {
+			return;
+		}
+
+		var payload = historyPayload(this, this.state);
+		if (mode === 'push') {
+			window.history.pushState(payload, document.title, url);
+		} else {
+			window.history.replaceState(payload, document.title, url);
+		}
+	};
+
+	Catalog.prototype.restoreHistory = function (event) {
+		var catalogs = event.state && event.state[historyKey];
+		if (!catalogs || !catalogs[this.id]) {
+			window.location.reload();
+			return;
+		}
+
+		this.searchSessionCommitted = false;
+		this.query(cloneState(catalogs[this.id]), { history: 'none', focusResults: true });
+	};
+
+	Catalog.prototype.query = function (nextState, options) {
+		var self = this;
+		var settings = options || {};
+		nextState = cloneState(nextState);
+
+		if (this.requestController) {
+			this.requestController.abort();
+			this.requestController = null;
+		}
+		if (statesEqual(nextState, this.state)) {
+			return;
+		}
+		var sequence = ++this.requestSequence;
+		this.requestController = new AbortController();
+		var requestController = this.requestController;
+		var requestTimedOut = false;
+		var requestTimeout = window.setTimeout(function () {
+			requestTimedOut = true;
+			requestController.abort();
+		}, 15000);
+		this.setBusy(true);
+		this.showNotice('');
+
+		var body = new URLSearchParams();
+		body.set('action', config.action || 'aomark_wc_catalog_query');
+		body.set('descriptor', this.descriptor);
+		body.set('signature', this.signature);
+		body.set('page', String(nextState.page || 1));
+		body.set('term_id', String(nextState.term_id || 0));
+		body.set('search', typeof nextState.search === 'string' ? nextState.search : '');
+		body.set('orderby', typeof nextState.orderby === 'string' ? nextState.orderby : 'menu_order');
+
+		window
+			.fetch(config.ajaxUrl || '/wp-admin/admin-ajax.php', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+				body: body.toString(),
+				signal: requestController.signal,
+			})
+			.then(function (response) {
+				return response.json().then(function (json) {
+					if (!response.ok || !json || json.success !== true || !json.data) {
+						var message = json && json.data && json.data.message ? json.data.message : '';
+						throw new Error(message || 'catalog_request_failed');
+					}
+					return json.data;
+				});
+			})
+			.then(function (data) {
+				if (sequence !== self.requestSequence) {
+					return;
+				}
+
+				self.applyResponse(data);
+				self.showNotice('');
+				self.commitHistory(settings.history || 'none', data.stateUrl || '');
+				if (settings.searchSession && settings.history === 'push') {
+					self.searchSessionCommitted = true;
+				}
+				self.announce(
+					(config.i18n && config.i18n.resultsLoaded ? config.i18n.resultsLoaded : 'Products updated.') +
+						' ' +
+						String(parseInt(data.foundPosts, 10) || 0),
+				);
+
+				if (settings.focusResults && self.resultsHeading) {
+					self.resultsHeading.focus({ preventScroll: true });
+					var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+					self.resultsHeading.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+				}
+			})
+			.catch(function (error) {
+				if (error && error.name === 'AbortError' && !requestTimedOut) {
+					return;
+				}
+				if (sequence === self.requestSequence) {
+					var errorMessage = config.i18n && config.i18n.error ? config.i18n.error : 'Products could not be loaded.';
+					if (self.notice) {
+						self.showNotice(errorMessage);
+					} else {
+						self.announce(errorMessage);
+					}
+				}
+			})
+			.finally(function () {
+				window.clearTimeout(requestTimeout);
+				if (sequence === self.requestSequence) {
+					self.setBusy(false);
+					self.requestController = null;
+				}
+			});
+	};
+
+	Catalog.prototype.applyResponse = function (data) {
+		this.state = cloneState(data.state || this.state);
+
+		if (this.results && typeof data.productsHtml === 'string') {
+			this.results.innerHTML = data.productsHtml;
+		}
+
+		var resultCount = this.root.querySelector('.aomark-wc-catalog__result-count');
+		if (resultCount && typeof data.resultCountHtml === 'string') {
+			resultCount.innerHTML = data.resultCountHtml;
+		}
+
+		var pagination = this.root.querySelector('.aomark-wc-catalog__pagination-slot');
+		if (pagination && typeof data.paginationHtml === 'string') {
+			pagination.innerHTML = data.paginationHtml;
+		}
+
+		var categories = this.root.querySelector('.aomark-wc-catalog__categories-slot');
+		if (categories && typeof data.categoriesHtml === 'string') {
+			categories.innerHTML = data.categoriesHtml;
+		}
+
+		var description = this.root.querySelector('.aomark-wc-catalog__description');
+		if (description && typeof data.descriptionHtml === 'string') {
+			description.innerHTML = data.descriptionHtml;
+			description.hidden = data.descriptionHtml === '';
+		}
+
+		var title = this.root.querySelector('.aomark-wc-catalog__archive-title');
+		if (title && typeof data.archiveTitle === 'string') {
+			title.textContent = data.archiveTitle;
+		}
+
+		var searchInput = this.root.querySelector('.aomark-wc-catalog__search-input');
+		if (searchInput && searchInput !== document.activeElement) {
+			searchInput.value = this.state.search;
+		}
+
+		var sorting = this.root.querySelector('.aomark-wc-catalog__sorting-select');
+		if (sorting) {
+			sorting.value = this.state.orderby;
+		}
+
+		if (typeof data.baseUrl === 'string' && data.baseUrl) {
+			var forms = this.root.querySelectorAll('.aomark-wc-catalog__search, .aomark-wc-catalog__sorting');
+			Array.prototype.forEach.call(forms, function (form) {
+				form.action = data.baseUrl;
+			});
+		}
+
+		if (historyOwner === this && typeof data.documentTitle === 'string' && data.documentTitle) {
+			document.title = data.documentTitle;
+		}
+	};
+
+	Catalog.prototype.setBusy = function (busy) {
+		if (this.results) {
+			this.results.setAttribute('aria-busy', busy ? 'true' : 'false');
+		}
+		this.root.classList.toggle('is-loading', busy);
+		if (busy) {
+			this.announce(config.i18n && config.i18n.loading ? config.i18n.loading : 'Loading products…');
+		}
+	};
+
+	Catalog.prototype.announce = function (message) {
+		if (this.status) {
+			this.status.textContent = message || '';
+		}
+	};
+
+	Catalog.prototype.showNotice = function (message) {
+		if (!this.notice) {
+			return;
+		}
+		this.notice.textContent = message || '';
+		this.notice.hidden = !message;
+	};
+
+	Catalog.prototype.syncResponsiveMode = function () {
+		var mobile = this.mobileMedia.matches;
+		this.root.classList.toggle('is-mobile', mobile);
+
+		if (!this.filters) {
+			return;
+		}
+
+		if (!mobile) {
+			this.restoreBackground();
+			this.drawerOpen = false;
+			this.root.classList.remove('is-drawer-open');
+			this.filters.hidden = false;
+			this.filters.removeAttribute('inert');
+			this.filters.removeAttribute('aria-hidden');
+			this.filters.removeAttribute('role');
+			this.filters.removeAttribute('aria-modal');
+			this.filters.removeAttribute('aria-label');
+			if (this.overlay) {
+				this.overlay.hidden = true;
+			}
+			if (this.filterToggle) {
+				this.filterToggle.setAttribute('aria-expanded', 'false');
+			}
+			return;
+		}
+
+		if (!this.drawerOpen) {
+			this.root.classList.remove('is-drawer-open');
+			this.filters.hidden = true;
+			this.filters.setAttribute('inert', '');
+			this.filters.setAttribute('aria-hidden', 'true');
+			this.filters.removeAttribute('role');
+			this.filters.removeAttribute('aria-modal');
+			this.filters.removeAttribute('aria-label');
+			if (this.overlay) {
+				this.overlay.hidden = true;
+			}
+			if (this.filterToggle) {
+				this.filterToggle.setAttribute('aria-expanded', 'false');
+			}
+		}
+	};
+
+	Catalog.prototype.openDrawer = function () {
+		if (!this.filters || !this.mobileMedia.matches) {
+			return;
+		}
+
+		this.drawerOpen = true;
+		this.lastFocusedElement = document.activeElement;
+		this.root.classList.add('is-drawer-open');
+		this.filters.hidden = false;
+		this.filters.removeAttribute('inert');
+		this.filters.setAttribute('aria-hidden', 'false');
+		this.filters.setAttribute('role', 'dialog');
+		this.filters.setAttribute('aria-modal', 'true');
+		this.filters.setAttribute('aria-label', config.i18n && config.i18n.filtersDialog ? config.i18n.filtersDialog : 'Product filters');
+		this.inertBackground();
+		if (this.overlay) {
+			this.overlay.hidden = false;
+		}
 		if (this.filterToggle) {
 			this.filterToggle.setAttribute('aria-expanded', 'true');
 		}
 
-		if (this.filterOverlay) {
-			this.filterOverlay.setAttribute('aria-hidden', 'false');
+		var focusable = getFocusable(this.filters);
+		if (focusable.length) {
+			focusable[0].focus();
 		}
-
-		document.documentElement.classList.add('veltom-catalog-filter-lock');
 	};
 
-	Catalog.prototype.closeMobileFilters = function () {
-		this.element.classList.remove('is-filter-open');
+	Catalog.prototype.closeDrawer = function (returnFocus) {
+		if (!this.filters || !this.mobileMedia.matches) {
+			return;
+		}
 
+		this.drawerOpen = false;
+		this.root.classList.remove('is-drawer-open');
+		this.filters.hidden = true;
+		this.filters.setAttribute('inert', '');
+		this.filters.setAttribute('aria-hidden', 'true');
+		this.filters.removeAttribute('role');
+		this.filters.removeAttribute('aria-modal');
+		this.filters.removeAttribute('aria-label');
+		this.restoreBackground();
+		if (this.overlay) {
+			this.overlay.hidden = true;
+		}
 		if (this.filterToggle) {
 			this.filterToggle.setAttribute('aria-expanded', 'false');
 		}
-
-		if (this.filterOverlay) {
-			this.filterOverlay.setAttribute('aria-hidden', 'true');
-		}
-
-		if (!document.querySelector('.veltom-catalog.is-filter-open')) {
-			document.documentElement.classList.remove('veltom-catalog-filter-lock');
+		if (returnFocus && this.lastFocusedElement && this.lastFocusedElement.isConnected) {
+			this.lastFocusedElement.focus();
 		}
 	};
 
-	Catalog.prototype.restoreStateFromUrl = function () {
-		var params;
-		var hasState;
-		var category;
-		var page;
-		var search;
-		var sorting;
-		var defaultSorting;
-		var changed = false;
+	Catalog.prototype.inertBackground = function () {
+		this.restoreBackground();
+		var current = this.filters;
 
-		if (!supportsHistoryState()) {
-			return false;
-		}
-
-		params = new URLSearchParams(window.location.search || '');
-		hasState = params.has('vc_cat') || params.has('vc_page') || params.has('vc_search') || params.has('vc_sort');
-
-		if (!hasState) {
-			return false;
-		}
-
-		defaultSorting = this.settings.default_sorting || 'menu_order';
-		category = params.has('vc_cat') ? parsePositiveInt(params.get('vc_cat'), 0) : parseInt(this.state.category || 0, 10);
-		page = params.has('vc_page') ? parsePositiveInt(params.get('vc_page'), 1) : parseInt(this.state.page || 1, 10);
-		search = params.has('vc_search') ? String(params.get('vc_search') || '').trim() : (this.state.search || '');
-		sorting = params.has('vc_sort') ? String(params.get('vc_sort') || defaultSorting) : (this.state.sorting || defaultSorting);
-
-		if (sorting !== 'menu_order' && sorting !== 'date_desc' && sorting !== 'title_asc' && sorting !== 'title_desc' && sorting !== 'price_asc' && sorting !== 'price_desc') {
-			sorting = defaultSorting;
-		}
-
-		changed = category !== parseInt(this.state.category || 0, 10) || page !== parseInt(this.state.page || 1, 10) || search !== (this.state.search || '') || sorting !== (this.state.sorting || defaultSorting);
-
-		this.state.category = category;
-		this.state.page = page;
-		this.state.search = search;
-		this.state.sorting = sorting;
-		this.state.categoryUrl = this.getCategoryUrl(category) || this.state.categoryUrl || window.location.href;
-
-		if (this.searchInput) {
-			this.searchInput.value = search;
-		}
-
-		if (this.sortingSelect) {
-			this.sortingSelect.value = sorting;
-		}
-
-		this.updateActiveCategory();
-
-		if (changed) {
-			this.fetch(false, false);
-		}
-
-		return true;
-	};
-
-	Catalog.prototype.updateUrlState = function (pushState) {
-		var url;
-		var params;
-		var defaultSorting;
-		var category;
-		var page;
-		var search;
-		var sorting;
-
-		if (!supportsHistoryState()) {
-			return;
-		}
-
-		url = new URL(this.state.categoryUrl || window.location.href, window.location.origin);
-		params = url.searchParams;
-		params.delete('vc_cat');
-		defaultSorting = this.settings.default_sorting || 'menu_order';
-		category = parseInt(this.state.category || 0, 10);
-		page = parseInt(this.state.page || 1, 10);
-		search = String(this.state.search || '').trim();
-		sorting = this.state.sorting || defaultSorting;
-
-		if (page > 1) {
-			params.set('vc_page', String(page));
-		} else {
-			params.delete('vc_page');
-		}
-
-		if (search) {
-			params.set('vc_search', search);
-		} else {
-			params.delete('vc_search');
-		}
-
-		if (sorting && sorting !== defaultSorting) {
-			params.set('vc_sort', sorting);
-		} else {
-			params.delete('vc_sort');
-		}
-
-		var historyPayload = {
-			veltomCatalog: true,
-			id: this.element.id,
-			catalogState: {
-				category: category,
-				page: page,
-				search: search,
-				sorting: sorting,
-				categoryUrl: this.state.categoryUrl || url.toString()
+		while (current && current.parentElement) {
+			var parent = current.parentElement;
+			var self = this;
+			Array.prototype.forEach.call(parent.children, function (sibling) {
+				if (sibling === current || sibling === self.overlay || sibling.hasAttribute('inert')) {
+					return;
+				}
+				sibling.setAttribute('inert', '');
+				self.inertedBackground.push(sibling);
+			});
+			if (parent === document.body) {
+				break;
 			}
-		};
-
-		if (pushState) {
-			window.history.pushState(historyPayload, document.title, url.toString());
-		} else {
-			window.history.replaceState(historyPayload, document.title, url.toString());
+			current = parent;
 		}
 	};
 
-	Catalog.prototype.updateActiveCategory = function (activeButton) {
-		var activeCategory = activeButton ? parseInt(activeButton.getAttribute('data-category') || '0', 10) : parseInt(this.state.category || 0, 10);
-		var buttons = this.element.querySelectorAll('.veltom-catalog__category-button');
-
-		buttons.forEach(function (button) {
-			var buttonCategory = parseInt(button.getAttribute('data-category') || '0', 10);
-			var isActive = buttonCategory === activeCategory;
-
-			button.classList.toggle('is-active', isActive);
-			button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+	Catalog.prototype.restoreBackground = function () {
+		this.inertedBackground.forEach(function (element) {
+			if (element && element.isConnected) {
+				element.removeAttribute('inert');
+			}
 		});
+		this.inertedBackground = [];
 	};
 
-	Catalog.prototype.positionLoader = function () {
-		var rect = this.element.getBoundingClientRect();
-		var viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-		var visibleTop;
-		var visibleBottom;
-		var visibleHeight;
-		var loaderTop;
-
-		if (!rect || !viewportHeight) {
-			this.element.style.setProperty('--veltom-catalog-loader-top', '120px');
+	Catalog.prototype.handleDrawerKeydown = function (event) {
+		if (!this.drawerOpen) {
+			return;
+		}
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			this.closeDrawer(true);
+			return;
+		}
+		if (event.key !== 'Tab') {
 			return;
 		}
 
-		visibleTop = Math.max(0, -rect.top);
-		visibleBottom = Math.min(rect.height, viewportHeight - rect.top);
-		visibleHeight = Math.max(0, visibleBottom - visibleTop);
-
-		if (visibleHeight > 0) {
-			loaderTop = visibleTop + (visibleHeight / 2) - 34;
-		} else {
-			loaderTop = Math.min(Math.max(80, visibleTop + 80), Math.max(80, rect.height - 120));
-		}
-
-		loaderTop = Math.max(44, Math.min(loaderTop, Math.max(44, rect.height - 120)));
-		this.element.style.setProperty('--veltom-catalog-loader-top', Math.round(loaderTop) + 'px');
-	};
-
-	Catalog.prototype.setLoading = function (isLoading) {
-		if (isLoading) {
-			this.positionLoader();
-		}
-
-		this.element.classList.toggle('is-loading', !!isLoading);
-		this.element.setAttribute('aria-busy', isLoading ? 'true' : 'false');
-	};
-
-	Catalog.prototype.addToCart = function (button) {
-		var config = getConfig();
-		var productId = parseInt(button.getAttribute('data-product_id') || button.getAttribute('data-product-id') || '0', 10);
-		var quantity = parseInt(button.getAttribute('data-quantity') || '1', 10);
-		var addedText = normaliseTooltipMessage(button.getAttribute('data-added-text'), 'Dodato!');
-		var defaultTooltip = button.getAttribute('data-default-tooltip') || button.getAttribute('data-tooltip') || 'Dodaj u korpu';
-
-		if (!config.ajaxUrl || !productId || button.classList.contains('loading')) {
+		var focusable = getFocusable(this.filters);
+		if (!focusable.length) {
+			event.preventDefault();
 			return;
 		}
 
-		button.setAttribute('data-tooltip', defaultTooltip);
-		button.classList.add('loading');
-		button.setAttribute('aria-disabled', 'true');
-
-		var formData = new FormData();
-		formData.append('action', 'veltom_catalog_add_to_cart');
-		formData.append('nonce', config.nonce || '');
-		formData.append('product_id', String(productId));
-		formData.append('quantity', String(quantity || 1));
-
-		fetch(config.ajaxUrl, {
-			method: 'POST',
-			credentials: 'same-origin',
-			body: formData
-		})
-			.then(function (response) {
-				return response.json();
-			})
-			.then(function (json) {
-				var data = json && json.data ? json.data : {};
-
-				if (!json || !json.success) {
-					if (data.open_product && data.product_url) {
-						showElementTooltip(button, 'Izaberite opciju', 1500);
-						window.open(data.product_url, '_blank', 'noopener');
-						return;
-					}
-					throw new Error(data.message || (config.i18n && config.i18n.error ? config.i18n.error : 'Došlo je do greške. Pokušajte ponovo.'));
-				}
-
-				button.classList.remove('added');
-				button.classList.add('is-added');
-				button.setAttribute('aria-label', addedText);
-				showElementTooltip(button, addedText, 1700);
-
-				replaceFragments(data.fragments || {});
-
-				if (window.jQuery) {
-					window.jQuery(document.body).trigger('added_to_cart', [data.fragments || {}, data.cart_hash || '', window.jQuery(button)]);
-				}
-			})
-			.catch(function (error) {
-				showElementTooltip(button, error.message || (config.i18n && config.i18n.error ? config.i18n.error : 'Došlo je do greške. Pokušajte ponovo.'), 2200);
-			})
-			.finally(function () {
-				button.classList.remove('loading');
-				button.removeAttribute('aria-disabled');
-			});
+		var first = focusable[0];
+		var last = focusable[focusable.length - 1];
+		if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
 	};
 
-	Catalog.prototype.fetch = function (scrollToCatalog, updateHistory) {
-		var self = this;
-		var config = getConfig();
+	Catalog.prototype.destroy = function () {
+		if (this.requestController) {
+			this.requestController.abort();
+		}
+		this.lifecycleController.abort();
+		this.restoreBackground();
+		instanceRegistry.delete(this.id);
+		releaseHistoryOwner(this);
+		instances.delete(this.root);
+	};
 
-		if (!config.ajaxUrl) {
+	function initializeCatalog(root) {
+		if (!root || !root.matches('.aomark-wc-catalog')) {
 			return;
 		}
 
-		if (updateHistory !== false) {
-			this.updateUrlState(this.pushNextHistoryState);
-			this.pushNextHistoryState = false;
+		var existing = instances.get(root);
+		if (existing) {
+			existing.destroy();
 		}
 
-		var formData = new FormData();
-		formData.append('action', 'veltom_catalog_filter');
-		formData.append('nonce', config.nonce || '');
-		formData.append('settings', JSON.stringify(this.settings || {}));
-		formData.append('page', String(this.state.page || 1));
-		formData.append('category', String(this.state.category || 0));
-		formData.append('search', this.state.search || '');
-		formData.append('sorting', this.state.sorting || 'menu_order');
+		var catalog = new Catalog(root);
+		instances.set(root, catalog);
+	}
 
-		this.setLoading(true);
-
-		fetch(config.ajaxUrl, {
-			method: 'POST',
-			credentials: 'same-origin',
-			body: formData
-		})
-			.then(function (response) {
-				return response.json();
-			})
-			.then(function (json) {
-				if (!json || !json.success || !json.data) {
-					throw new Error(config.i18n && config.i18n.error ? config.i18n.error : 'AJAX error');
-				}
-
-				if (self.productsTarget) {
-					self.productsTarget.innerHTML = json.data.products_html || '';
-				}
-
-				if (self.resultCountTarget) {
-					self.resultCountTarget.innerHTML = json.data.result_count_html || '';
-				}
-
-				if (self.paginationTarget) {
-					self.paginationTarget.innerHTML = json.data.pagination_html || '';
-				}
-
-				if (self.archiveDescriptionTarget) {
-					self.archiveDescriptionTarget.innerHTML = json.data.archive_description_html || '';
-					self.archiveDescriptionTarget.style.display = json.data.archive_description_html ? '' : 'none';
-				}
-
-				if (self.externalDescriptionTarget) {
-					self.externalDescriptionTarget.innerHTML = json.data.archive_description_html || '';
-					self.externalDescriptionTarget.style.display = json.data.archive_description_html ? '' : 'none';
-				}
-
-				self.element.setAttribute('data-page', String(json.data.current_page || self.state.page));
-				self.element.setAttribute('data-category', String(self.state.category || 0));
-				self.element.setAttribute('data-sorting', self.state.sorting || 'menu_order');
-
-				if (scrollToCatalog) {
-					self.element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-				}
-			})
-			.catch(function () {
-				if (self.productsTarget) {
-					self.productsTarget.innerHTML = '<div class="veltom-catalog__empty">' + (config.i18n && config.i18n.error ? config.i18n.error : 'Došlo je do greške. Pokušajte ponovo.') + '</div>';
-				}
-			})
-			.finally(function () {
-				self.setLoading(false);
-			});
-	};
-
-	function bindWooCommerceAddToCartLabels() {
-		if (!window.jQuery || document.body.dataset.veltomCatalogCartLabelsReady) {
+	function initializeVariations(scope) {
+		if (!window.jQuery || typeof window.jQuery.fn.wc_variation_form !== 'function') {
 			return;
 		}
 
-		document.body.dataset.veltomCatalogCartLabelsReady = '1';
-
-		window.jQuery(document.body).on('added_to_cart', function (event, fragments, cartHash, button) {
-			var $button = button && button.jquery ? button : window.jQuery(button);
-
-			if (!$button || !$button.length || !$button.hasClass('veltom-catalog-card__cart-button')) {
+		var forms = scope.querySelectorAll ? scope.querySelectorAll('.aomark-wc-purchase form.variations_form') : [];
+		Array.prototype.forEach.call(forms, function (form) {
+			if (
+				form.getAttribute('data-aomark-variation-ready') === 'true' ||
+				form.getAttribute('data-aomark-variation-pending') === 'true'
+			) {
 				return;
 			}
-
-			var el = $button.get(0);
-			var addedText = normaliseTooltipMessage($button.attr('data-added-text'), 'Dodato!');
-			$button.removeClass('added');
-			$button.addClass('is-added');
-			$button.attr('aria-label', addedText);
-			showElementTooltip(el, addedText, 1700);
+			form.setAttribute('data-aomark-variation-pending', 'true');
+			window.setTimeout(function () {
+				form.removeAttribute('data-aomark-variation-pending');
+				if (
+					!form.isConnected ||
+					form.getAttribute('data-aomark-variation-ready') === 'true' ||
+					typeof window.jQuery.fn.wc_variation_form !== 'function'
+				) {
+					return;
+				}
+				window.jQuery(form).wc_variation_form();
+			}, 180);
 		});
 	}
 
-	ready(function () {
-		bindWooCommerceAddToCartLabels();
+	function initializeScope(scope) {
+		if (!scope) {
+			return;
+		}
+		if (scope.matches && scope.matches('.aomark-wc-catalog')) {
+			initializeCatalog(scope);
+		}
+		var catalogs = scope.querySelectorAll ? scope.querySelectorAll('.aomark-wc-catalog') : [];
+		Array.prototype.forEach.call(catalogs, initializeCatalog);
+		initializeVariations(scope);
+	}
 
-		var catalogs = document.querySelectorAll('.veltom-catalog');
-		catalogs.forEach(function (element) {
-			if (!element.dataset.veltomCatalogReady) {
-				element.dataset.veltomCatalogReady = '1';
-				new Catalog(element);
+	window.addEventListener('popstate', function (event) {
+		if (historyOwner && historyOwner.root.isConnected) {
+			historyOwner.restoreHistory(event);
+		}
+	});
+
+	document.addEventListener('DOMContentLoaded', function () {
+		initializeScope(document);
+	});
+
+	if (window.jQuery) {
+		window.jQuery(document.body).on(
+			'wc_variation_form.aomarkWoo',
+			'.aomark-wc-purchase form.variations_form',
+			function () {
+				this.setAttribute('data-aomark-variation-ready', 'true');
+				this.removeAttribute('data-aomark-variation-pending');
+			},
+		);
+
+		window.jQuery(window).on('elementor/frontend/init', function () {
+			if (!window.elementorFrontend || !window.elementorFrontend.hooks) {
+				return;
+			}
+			window.elementorFrontend.hooks.addAction(
+				'frontend/element_ready/aomark_wc_product_catalog.default',
+				function ($scope) {
+					initializeScope($scope && $scope[0] ? $scope[0] : document);
+				},
+			);
+			window.elementorFrontend.hooks.addAction(
+				'frontend/element_ready/aomark_wc_product_purchase.default',
+				function ($scope) {
+					initializeVariations($scope && $scope[0] ? $scope[0] : document);
+				},
+			);
+		});
+
+		window.jQuery(document.body).on('adding_to_cart.aomarkWoo', function (event, $button) {
+			var root = $button && $button[0] ? $button[0].closest('.aomark-wc-catalog') : null;
+			if (root && $button.addClass) {
+				$button.addClass('is-adding');
 			}
 		});
-	});
+		window.jQuery(document.body).on('added_to_cart.aomarkWoo', function (event, fragments, cartHash, $button) {
+			var root = $button && $button[0] ? $button[0].closest('.aomark-wc-catalog') : null;
+			if (!root || !$button.removeClass) {
+				return;
+			}
+			$button.removeClass('is-adding').addClass('is-added');
+			var catalog = instances.get(root);
+			if (catalog) {
+				catalog.announce(config.i18n && config.i18n.added ? config.i18n.added : 'Added to cart');
+			}
+			window.setTimeout(function () {
+				$button.removeClass('is-added');
+			}, 1800);
+		});
+	}
 })();

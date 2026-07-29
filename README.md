@@ -1,74 +1,48 @@
-# Veltom Catalog Widgets
+# Aomark for WooCommerce
 
-Custom Elementor widget for a WooCommerce AJAX product archive/catalog.
+A theme-neutral WooCommerce and Elementor plugin for product discovery and purchase interfaces.
 
-## Widget
+The plugin is a universal successor to the preserved catalog baseline. Its distributable runtime contains no client-specific URLs, labels, colors, taxonomy assumptions, or compatibility shims.
 
-**Veltom AJAX Product Archive**
+## Elementor widgets
 
-Use it inside an Elementor **Product Archive** template.
-Recommended condition: **All Product Archives**.
+- **Aomark Product Catalog** — server-rendered product archive with progressive GET forms and real term/pagination links, enhanced with abortable AJAX search, taxonomy filters, sorting, pagination, browser history, archive titles, and descriptions.
+- **Aomark Cart Button** — accessible cart/checkout/custom link with an optional WooCommerce fragment-updated item count.
+- **Aomark Product Purchase** — WooCommerce-native purchase form for simple, variable, grouped, external, and extension-defined product types.
 
-## What it includes
+Controls are organized into Content, responsive Layout, and scoped Style sections. Defaults inherit the active theme's typography while maintaining accessible contrast, focus indicators, touch targets, reduced-motion support, and a keyboard-safe mobile filter drawer.
 
-- AJAX product search
-- AJAX category filtering
-- AJAX sorting
-- AJAX pagination
-- Product grid
-- Optional price display
-- Optional icon-only cart button
-- Simple products: AJAX add to cart from archive, with “Dodato!” tooltip
-- Variable/grouped products: cart icon opens product page in a new tab, with “Izaberite opciju” tooltip
-- Elementor controls for modules, product card and styles
+## Shortcodes
 
-## Notes
+```text
+[aomark_wc_cart_link]
+[aomark_wc_cart_count]
+```
 
-This plugin does not change checkout or single product templates. It only renders the archive/catalog widget.
+Common cart-link attributes include `label`, `aria_label`, `show_label`, `show_icon`, `show_count`, `hide_empty`, `url`, and `class`.
 
-## 1.0.9
-- Added a visible AJAX loading spinner overlay instead of only washing out the catalog area.
+## Security and performance
 
-## 1.0.8
-- Added separate Elementor styling controls for the details button and cart icon button.
-- Added circular category count badges and stronger active category state.
+- The public catalog endpoint is read-only.
+- Server-created query policy is HMAC-signed; visitor state is separately allowlisted and bounded.
+- Product queries are publish-only, exclude password-protected products, honor catalog visibility and stock policy, and clean up temporary WooCommerce ordering filters.
+- Native WooCommerce add-to-cart endpoints and templates are used; the plugin does not expose a custom cart mutation route.
+- Assets load only when a widget or shortcode needs them. Cart fragments and variation scripts are conditionally enqueued.
 
-## 1.0.7
-- Reset category filter buttons so theme/global button styles cannot add green backgrounds to every category item.
-- Added optional category normal/hover background style controls while keeping the default category list clean and transparent.
+## Development
 
-## 1.0.6
-- Added an Elementor toggle for the search submit button. The search field can now work without a visible button, while Enter key and live AJAX search still work.
+```powershell
+npm.cmd run check
+```
 
-## 1.0.5
-- Added hover/focus tooltip for products that require options.
+This runs JavaScript syntax checks, static release contracts, and a deterministic ZIP build. PHP lint is part of CI and must cover every PHP file on PHP 7.4, 8.3, and 8.5.
 
-## 1.0.4
-- Tooltip for cart actions is now rendered as a fixed floating element to avoid clipping inside product cards.
-- Product cards no longer clip cart action feedback.
+See:
 
-## 1.0.3
+- `docs/specification.md`
+- `docs/testing.md`
+- `docs/recovery.md`
 
-- Aligned product price/footer area so prices sit consistently above the card buttons.
+## Release policy
 
-
-## 1.0.10
-- Added [veltom_cart_link] and [veltom_cart_count] shortcodes for a direct cart-page button with an AJAX-updated cart bubble.
-
-
-## 1.0.11
-
-- Added an editable Elementor widget named **Veltom Cart Button** for linking directly to the cart page with a live cart count bubble.
-- Existing AJAX product archive widget styles were not changed.
-
-
-== 1.0.12 ==
-- Hide the default WooCommerce add-to-cart success banner on single product pages while preserving cart behavior and validation notices.
-
-
-== 1.0.16 ==
-- Added URL state preservation for the AJAX catalog filters. Selected category, search, sorting and page are restored when returning with the browser Back button.
-
-
-= 1.0.17 =
-* Added AJAX-updated archive/category description support, including optional external description selector.
+No direct production deployment is permitted. A candidate must pass local checks, the existing WooCommerce/Elementor QA site, a neutral WooCommerce setup, and the documented release checklist. Public publication remains on hold until ownership/relicensing confirmation is recorded.

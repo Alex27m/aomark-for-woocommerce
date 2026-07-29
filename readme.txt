@@ -1,0 +1,59 @@
+=== Aomark for WooCommerce ===
+Contributors: aomark
+Tags: woocommerce, elementor, product catalog, ajax filters, cart
+Requires at least: 6.0
+Tested up to: 7.0
+Requires PHP: 7.4
+Stable tag: 1.0.0-rc.1
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Theme-neutral Elementor widgets for WooCommerce catalogs, native product purchase forms, and live cart links.
+
+== Description ==
+
+Aomark for WooCommerce provides three scoped Elementor widgets:
+
+* Product Catalog: progressive product search, taxonomy filters, WooCommerce sorting, result counts, pagination, archive titles, and archive descriptions with optional AJAX enhancement.
+* Cart Button: an accessible cart, checkout, or custom link with an optional live cart count.
+* Product Purchase: WooCommerce's native simple, variable, grouped, external, and extension product-type purchase forms.
+
+Catalog category, tag, and attribute controls use real WordPress term URLs. Search and sorting remain valid GET forms without JavaScript. AJAX requests are abortable, update browser history only after a successful response, and restore server-authoritative state on Back/Forward.
+
+The plugin does not replace WooCommerce cart validation, notices, fragments, variation logic, or product-type templates.
+
+== Installation ==
+
+1. Install and activate WooCommerce and Elementor.
+2. Upload the `aomark-for-woocommerce` plugin folder or ZIP.
+3. Activate Aomark for WooCommerce.
+4. Add an Aomark widget in Elementor and configure its Content, Layout, and Style sections.
+5. Save permalinks if the site has just enabled WooCommerce archives.
+
+== Frequently Asked Questions ==
+
+= Does the catalog work without JavaScript? =
+
+Yes. Search and sorting use GET forms, while taxonomy and pagination controls are normal links. JavaScript enhances them with AJAX and history management.
+
+= Does it support variable products? =
+
+Yes. Archive actions use WooCommerce's native loop behavior, while the Product Purchase widget renders WooCommerce's native variation form and variation script.
+
+= Does it modify my theme or WooCommerce notices globally? =
+
+No. CSS is scoped to plugin roots, and the plugin does not suppress or replace global WooCommerce notices.
+
+= Why does the public catalog request not use a nonce? =
+
+It is a read-only public query. Expiring logged-out nonces are not an authorization boundary and conflict with full-page caching. Immutable query policy is signed by the server, and all visitor-controlled state is independently validated and bounded.
+
+== Changelog ==
+
+= 1.0.0-rc.1 =
+
+* Rebuilt the preserved catalog baseline as a universal Aomark plugin.
+* Added secure AJAX catalog queries, standard archive URLs, deterministic history, and archive descriptions.
+* Added responsive Elementor Content, Layout, and Style controls.
+* Added native WooCommerce product purchase and live cart widgets.
+* Added accessibility, release packaging, CI, recovery, and two-stage QA contracts.
