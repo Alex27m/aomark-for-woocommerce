@@ -73,7 +73,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 	 * @return array
 	 */
 	public function get_script_depends() {
-		return array( 'aomark-for-woocommerce' );
+		return array( 'wc-add-to-cart-variation', 'aomark-for-woocommerce' );
 	}
 
 	/**

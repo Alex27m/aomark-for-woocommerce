@@ -242,6 +242,11 @@ for (const productType of ['simple', 'variable']) {
 		`The runtime must account for ${productType} products.`,
 	);
 }
+assert.match(
+	phpSource,
+	/return\s+array\(\s*['"]wc-add-to-cart-variation['"]\s*,\s*['"]aomark-for-woocommerce['"]\s*\)/,
+	'The Product Purchase widget must load WooCommerce variation handling in dynamic Elementor renders.',
+);
 
 for (const accessibilityPrimitive of ['aria-live', 'aria-busy', 'aria-current']) {
 	assert.ok(
