@@ -4,6 +4,19 @@ Datum zaštite: 2026-07-29
 Baseline: Veltom Catalog Widgets 1.0.17
 Namena: nepromenljiv source/recovery oslonac pre M7-03 univerzalizacije
 
+## Owner assertion i status baseline-a
+
+Vlasnik je 2026-07-29 eksplicitno potvrdio da je Veltom baseline njegov
+originalni plugin, besplatno izrađen za Veltom, i da Aomark Digital LLC ima
+pravo da ga menja, relicencira i objavi kao Aomark plugin. Precizan zapis i
+granice te izjave su u [`OWNERSHIP.md`](OWNERSHIP.md).
+
+Baseline commit, tag, ZIP, snapshot i bundle ostaju nepromenljiva
+recovery/provenance istorija. Oni više nisu legalni ownership/relicensing
+blocker za Aomark for WooCommerce. Ovaj status ne ukida tehničke QA gateove,
+third-party/assets provere, uklanjanje client-specific release materijala niti
+zasebno odobrenje tačnog javnog release kandidata.
+
 ## 1. Kanonski Git oslonci
 
 | Stavka | Vrednost |

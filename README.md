@@ -45,4 +45,4 @@ See:
 
 ## Release policy
 
-No direct production deployment is permitted. A candidate must pass local checks, the existing WooCommerce/Elementor QA site, a neutral WooCommerce setup, and the documented release checklist. Public publication remains on hold until ownership/relicensing confirmation is recorded.
+No direct production deployment is permitted. A candidate must pass local checks, the existing WooCommerce/Elementor QA site, a neutral WooCommerce setup, and the documented release checklist. The baseline ownership/relicensing assertion is recorded in `docs/OWNERSHIP.md`; each public submission still requires an exact-package technical review and owner approval.

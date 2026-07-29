@@ -20,7 +20,6 @@ export const PLUGIN_SLUG = 'aomark-for-woocommerce';
 export const REQUIRED_TOP_LEVEL_FILES = Object.freeze([
 	'aomark-for-woocommerce.php',
 	'LICENSE',
-	'README.md',
 	'readme.txt',
 ]);
 export const REQUIRED_DIRECTORIES = Object.freeze([
@@ -33,7 +32,6 @@ export const NPM_PACKAGE_FILES = Object.freeze([
 	'assets/',
 	'includes/',
 	'LICENSE',
-	'README.md',
 	'readme.txt',
 ]);
 

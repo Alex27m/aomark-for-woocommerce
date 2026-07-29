@@ -47,15 +47,32 @@ const runtimeVersion = plugin.match(
 	/define\(\s*['"]AOMARK_FOR_WOOCOMMERCE_VERSION['"]\s*,\s*['"]([^'"]+)['"]\s*\)/,
 )?.[1];
 const stableVersion = readme.match(/^Stable tag:\s*([^\r\n]+)$/m)?.[1]?.trim();
+const pluginLicense = plugin.match(/^ \* License:\s*([^\r\n]+)$/m)?.[1]?.trim();
+const readmeLicense = readme.match(/^License:\s*([^\r\n]+)$/m)?.[1]?.trim();
 
 assert.match(plugin, /^ \* Plugin Name:\s*Aomark for WooCommerce\s*$/m, 'The canonical plugin name must be present.');
 assert.match(plugin, /^ \* Text Domain:\s*aomark-for-woocommerce\s*$/m, 'The text domain must match the slug.');
-assert.match(plugin, /^ \* Requires at least:\s*\d+\.\d+\s*$/m, 'The WordPress minimum version must be explicit.');
-assert.match(plugin, /^ \* Requires PHP:\s*\d+\.\d+\s*$/m, 'The PHP minimum version must be explicit.');
+assert.match(
+	plugin,
+	/^ \* Author URI:\s*https:\/\/profiles\.wordpress\.org\/alex2703\/\s*$/m,
+	'The public author URI must point to the verified WordPress.org owner profile.',
+);
+assert.doesNotMatch(plugin, /^ \* Plugin URI:/m, 'Plugin URI must stay omitted until a live plugin-specific page exists.');
+assert.match(plugin, /^ \* Requires at least:\s*6\.2\s*$/m, 'The tested WordPress minimum version must remain explicit.');
+assert.match(plugin, /^ \* Requires PHP:\s*7\.4\s*$/m, 'The tested PHP minimum version must remain explicit.');
+assert.match(plugin, /^ \* WC requires at least:\s*8\.0\s*$/m, 'The tested WooCommerce minimum version must remain explicit.');
 assert.ok(headerVersion, 'The plugin header must declare a version.');
 assert.equal(headerVersion, runtimeVersion, 'Header and runtime versions must match.');
 assert.equal(headerVersion, stableVersion, 'Plugin and WordPress readme versions must match.');
+assert.match(stableVersion, /^\d+\.\d+\.\d+$/, 'The WordPress.org stable tag must be numeric and dot-separated.');
+assert.match(readme, /^Contributors:\s*alex2703\s*$/m, 'The WordPress.org contributor must be the verified owner account.');
+assert.equal(pluginLicense, readmeLicense, 'Plugin and WordPress readme license declarations must match exactly.');
 assert.match(readme, /^Tested up to:\s*\d+\.\d+\s*$/m, 'readme.txt must declare Tested up to.');
+assert.match(
+	readme,
+	/WooCommerce 8\.0 or newer and Elementor 3\.15 or newer/,
+	'Dependency documentation must state the tested WooCommerce and Elementor minimums.',
+);
 assert.match(license, /GNU GENERAL PUBLIC LICENSE/i, 'The distributable license must contain the GPL text.');
 
 const textExtensions = new Set([

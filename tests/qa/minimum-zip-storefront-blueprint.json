@@ -1,0 +1,77 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "meta": {
+    "title": "Aomark for WooCommerce minimum-support QA",
+    "description": "Disposable exact-ZIP integration test on the declared minimum WordPress, PHP, WooCommerce, and Elementor stack.",
+    "author": "aomark"
+  },
+  "preferredVersions": {
+    "php": "7.4",
+    "wp": "6.2"
+  },
+  "landingPage": "/shop/",
+  "login": true,
+  "siteOptions": {
+    "blogname": "Aomark Minimum Support QA",
+    "blogdescription": "Disposable M7-03 declared-minimum compatibility environment",
+    "elementor_experiment-container": "active"
+  },
+  "steps": [
+    {
+      "step": "defineWpConfigConsts",
+      "consts": {
+        "WP_DEBUG": true,
+        "WP_DEBUG_LOG": true,
+        "WP_DEBUG_DISPLAY": true,
+        "SCRIPT_DEBUG": true,
+        "WP_DISABLE_FATAL_ERROR_HANDLER": true
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "url",
+        "url": "https://downloads.wordpress.org/plugin/woocommerce.8.0.0.zip"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "url",
+        "url": "https://downloads.wordpress.org/plugin/elementor.3.15.0.zip"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installTheme",
+      "themeData": {
+        "resource": "url",
+        "url": "https://downloads.wordpress.org/theme/storefront.4.4.1.zip"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "vfs",
+        "path": "/tmp/aomark-dist/aomark-for-woocommerce.zip"
+      },
+      "options": {
+        "activate": true,
+        "targetFolderName": "aomark-for-woocommerce",
+        "onError": "throw"
+      }
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; require '/tmp/aomark-qa/neutral-fixture.php';"
+    }
+  ]
+}

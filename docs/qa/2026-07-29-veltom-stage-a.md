@@ -11,6 +11,14 @@ RC8 Veltom install/rerun: **BLOCKED — nedostaju site snapshot i Elementor expo
 potreban za release sign-off nije prikupljen ili da obavezni preduslov za
 bezbedan test nije ispunjen.
 
+`1.0.0` submission kandidat je naknadno izgrađen kao exact ZIP od 275.575 B,
+SHA-256
+`F8B6AEC898375F977523DCBE390E8D5FC20F35D2E5D93E7925229C98F0C73A75`.
+Njegovi neutralni current/minimum i Plugin Check gateovi su PASS, ali nije
+uploadovan na Veltom QA: obavezni fresh site snapshot i Elementor template
+export i dalje nisu zabeleženi. Zato prethodni RC6 Veltom funkcionalni dokaz
+ostaje važeći istorijski dokaz, ali nije predstavljen kao exact `1.0.0` rerun.
+
 ## Kandidat i okruženje
 
 | Stavka | Vrednost |
@@ -107,8 +115,11 @@ testing recovery gate za RC8 nije ispunjen.
 - Nisu sprovedeni performance, concurrency, kompletan accessibility ili
   adversarial security sign-off.
 - Nije izvršen production deploy niti ga ovaj dokument odobrava.
-- Public release ostaje na legal/ownership HOLD-u dok vlasnik ne potvrdi
-  pravo relicenciranja baseline koda.
+- Owner assertion iz [`../OWNERSHIP.md`](../OWNERSHIP.md) zatvara baseline
+  ownership/relicensing pitanje. Immutable Veltom baseline ostaje
+  recovery/provenance istorija, ali nije legalni blocker.
+- Public release ostaje HOLD do preostalih tehničkih QA gateova i zasebnog
+  odobrenja tačnog release kandidata.
 
 ## Sledeći gate-ovi
 

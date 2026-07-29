@@ -1,10 +1,10 @@
 === Aomark for WooCommerce ===
-Contributors: aomark
-Tags: woocommerce, elementor, product catalog, ajax filters, cart
-Requires at least: 6.0
+Contributors: alex2703
+Tags: woocommerce, elementor, product catalog, ajax, cart
+Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.0-rc.8
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,13 +22,18 @@ The URL-owning catalog uses real WordPress term archive URLs; additional catalog
 
 The plugin does not replace WooCommerce cart validation, notices, fragments, variation logic, or product-type templates.
 
+All catalog requests stay on the WordPress site where the plugin is installed. The plugin does not contact Aomark services, add telemetry, track visitors, or send personal data to Aomark or another external service.
+
+The distributed PHP, JavaScript, and CSS are human-readable source files and are not obfuscated.
+
 == Installation ==
 
-1. Install and activate WooCommerce and Elementor.
-2. Upload the `aomark-for-woocommerce` plugin folder or ZIP.
-3. Activate Aomark for WooCommerce.
-4. Add an Aomark widget in Elementor and configure its Content, Layout, and Style sections.
-5. Save permalinks if the site has just enabled WooCommerce archives.
+1. Use WordPress 6.2 or newer with PHP 7.4 or newer.
+2. Install and activate WooCommerce 8.0 or newer and Elementor 3.15 or newer.
+3. Upload the `aomark-for-woocommerce` plugin folder or ZIP.
+4. Activate Aomark for WooCommerce.
+5. Add an Aomark widget in Elementor and configure its Content, Layout, and Style sections.
+6. Save permalinks if the site has just enabled WooCommerce archives.
 
 == Frequently Asked Questions ==
 
@@ -48,48 +53,17 @@ No. CSS is scoped to plugin roots, and the plugin does not suppress or replace g
 
 It is a read-only public query. Expiring logged-out nonces are not an authorization boundary and conflict with full-page caching. Immutable query policy is signed by the server, and all visitor-controlled state is independently validated and bounded.
 
+= Does the plugin send data to Aomark or use an external service? =
+
+No. It uses only the site's own WordPress and WooCommerce endpoints. It does not add telemetry, visitor tracking, or calls to an Aomark service.
+
 == Changelog ==
 
-= 1.0.0-rc.8 =
+= 1.0.0 =
 
-* Made catalog search and pagination deep links reload-safe without colliding with WordPress search redirects or the main archive pagination query.
-* Kept search and sort state in crawlable category links so modified clicks and no-JavaScript navigation match AJAX behavior.
-* Gave non-owner catalogs stable scoped URL keys while limiting browser-history ownership to one archive-compatible widget.
-* Fixed WooCommerce price-desc/latest mapping, preserved third-party catalog-visibility filters, and primed thumbnail caches.
-* Rejected duplicate in-flight archive add-to-cart clicks and aligned direct-search document titles with visible results.
-* Split catalog, purchase, and cart asset paths so each widget loads only the frontend runtime it needs.
-* Kept the cart label and localized live item count in a stable accessible-name and status-region contract.
-
-= 1.0.0-rc.7 =
-
-* Limited browser-history ownership to real WooCommerce shop and product-taxonomy archives so embedded catalogs keep their host-page URL.
-
-= 1.0.0-rc.6 =
-
-* Kept catalog AJAX functional while preventing Elementor edit and preview renders from replacing the browser URL.
-
-= 1.0.0-rc.5 =
-
-* Declared WooCommerce variation handling as a Product Purchase widget dependency so dynamically rendered Elementor previews initialize correctly.
-
-= 1.0.0-rc.4 =
-
-* Made stock visibility deterministic for grouped and asynchronously loaded variable-product availability.
-* Made native stock filtering re-entrant and final within the widget render scope.
-
-= 1.0.0-rc.3 =
-
-* Prevented duplicate parent stock output in native product purchase forms while preserving variation availability.
-
-= 1.0.0-rc.2 =
-
-* Resolved Plugin Check escaping, deprecated API, and forbidden-function findings.
-* Documented intentional read-only request handling and required WooCommerce query/global integrations for static analysis.
-
-= 1.0.0-rc.1 =
-
-* Rebuilt the preserved catalog baseline as a universal Aomark plugin.
-* Added secure AJAX catalog queries, standard archive URLs, deterministic history, and archive descriptions.
-* Added responsive Elementor Content, Layout, and Style controls.
-* Added native WooCommerce product purchase and live cart widgets.
-* Added accessibility, release packaging, CI, recovery, and two-stage QA contracts.
+* Initial public release.
+* Added a theme-neutral Elementor product catalog with progressive AJAX search, taxonomy filters, sorting, result counts, pagination, archive titles, descriptions, and canonical archive links.
+* Added responsive Content, Layout, and Style controls with independent multi-widget URL state and deterministic Back/Forward restoration.
+* Added native WooCommerce purchase forms for simple, variable, grouped, external, and extension product types.
+* Added accessible cart and checkout links with optional live cart counts.
+* Added bounded, signed public catalog queries, scoped assets, package checks, and compatibility declarations.

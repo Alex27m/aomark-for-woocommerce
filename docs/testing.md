@@ -17,8 +17,11 @@ može napredovati samo ovim redom:
 6. dokumentovan sign-off;
 7. zasebno owner odobrenje za bilo koji release/publication korak.
 
-Legal/publication hold iz [`specification.md`](specification.md) ostaje aktivan
-i posle zelenog QA.
+Baseline ownership/relicensing gate je zatvoren owner assertion zapisom iz
+[`OWNERSHIP.md`](OWNERSHIP.md). Veltom baseline ostaje recovery/provenance
+istorija, ne legalni blocker. Zeleni QA i dalje nije dozvola za objavu:
+tehnički gateovi, third-party/assets i channel provere i zasebno owner
+odobrenje tačnog release kandidata ostaju obavezni.
 
 ## 2. Poznati environment inventar
 
@@ -239,10 +242,17 @@ Blueprint i dva VFS mount-a:
 Prvi mount izlaže tačan `dist/aomark-for-woocommerce.zip` Blueprint VFS putanji
 `/tmp/aomark-dist/aomark-for-woocommerce.zip`; drugi izlaže fixture
 `/tmp/aomark-qa/neutral-fixture.php`. Source-mount Hello functional slice je
-izvršen. Exact-ZIP Storefront Blueprint proces izvršen je i na PHP 7.4.33 bez
-fatal error-a, ali bez punog PHP 7.4 browser acceptance run-a; zato samo
-declared-minimum integration gate ostaje otvoren. Exact-ZIP PHP 8.3 Storefront
-browser matrica je prošla za kandidat zapisan u odgovarajućem QA evidence-u.
+izvršen. Tačan `1.0.0` ZIP prošao je i current i declared-minimum Storefront
+browser acceptance:
+
+- current: WordPress 7.0.2, PHP 8.3.32, WooCommerce 10.9.4, Elementor 4.2.1,
+  Storefront 4.6.2;
+- minimum: WordPress 6.2, PHP 7.4.33, WooCommerce 8.0.0, Elementor 3.15.0,
+  Storefront 4.4.1.
+
+Minimum Blueprint eksplicitno aktivira Elementor Flexbox Container samo zato
+što deterministic fixture koristi container dokument strukturu. To nije
+dodatni dependency ili Aomark runtime uslov.
 
 Fresh-server anonymous AJAX i functional concurrency smoke pokreće se tek kada
 CLI ispiše `Ready!`, pre Plugin Check-a:
@@ -254,10 +264,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass `
   -Concurrency 20
 ```
 
-Aktuelni RC8 rezultat je PASS: method guard `405`, validni signed request
-`200`, tampered/unknown input `400`, oversized input `413`, bez AJAX auth
-cookies i 20/20 uspešnih paralelnih read-only payload-a. Ovo je lokalni
-WASM/SQLite functional smoke, ne Lighthouse/performance ili MySQL kvalifikacija.
+Tačan `1.0.0` ZIP je PASS na oba para: method guard `405`, validni signed
+request `200`, tampered/unknown input `400`, oversized input `413`, bez AJAX
+auth cookies i bez response `Set-Cookie`. Current par je prošao 20/20, a
+minimum par 10/10 paralelnih read-only payload-a. Ovo je lokalni WASM/SQLite
+functional smoke, ne Lighthouse/performance ili MySQL kvalifikacija.
 
 Playground komande mogu preuzeti runtime/dependencies. Blueprint mora
 pinovati/provizionisati:
@@ -493,10 +504,13 @@ foreach ($runtime in $runtimes) {
 Rezultat za aktuelni source/QA skup: **PASS**, 11/11 PHP fajlova na PHP 8.3.32
 i 11/11 na PHP 8.5.8.
 
-Declared-minimum parser provera nad tačnim izgrađenim paketom: **PASS**, svih
-7/7 upakovanih PHP fajlova parsirano je stvarnim PHP 7.4.33 WebAssembly
-runtime-om. Ovo potvrđuje PHP 7.4 sintaksu paketa, ali ne zamenjuje WordPress,
-WooCommerce i browser integration matricu na declared-minimum stack-u.
+Declared-minimum provera nad tačnim izgrađenim paketom: **PASS**. Svih 7/7
+upakovanih PHP fajlova parsirano je stvarnim PHP 7.4.33 WebAssembly runtime-om,
+a WordPress 6.2 / WooCommerce 8.0.0 / Elementor 3.15.0 / Storefront 4.4.1
+browser run potvrdio je dva kataloga, cart widget, simple i variable Product
+Purchase, realne term URL-ove, AJAX sort/search, SSR deep-link fallback i
+variable izbor `Small` sa cenom `$31.00`, stockom `5` i aktivnim add-to-cart
+dugmetom.
 
 JavaScript syntax:
 
@@ -515,6 +529,25 @@ node --test tests\*.test.mjs
 & "D:\Aomark Development\Aomark Software\.tmp-tools\php-8.3\php.exe" `
   tests\model-contract.php
 ```
+
+Finalni `1.0.0` package rezultat:
+
+- `npm.cmd run check`: PASS;
+- static release contracts: PASS, 12 package fajlova;
+- PHP 8.3.32 i 8.5.8 lint: PASS, 11/11 source/QA PHP fajlova;
+- security runtime smoke: PASS na PHP 8.3.32 i 8.5.8;
+- dva uzastopna builda: 275.575 B i isti SHA-256
+  `F8B6AEC898375F977523DCBE390E8D5FC20F35D2E5D93E7925229C98F0C73A75`;
+- official WordPress.org readme validator: bez error-a i warning-a; prijavljene
+  su samo opcione napomene za Upgrade Notice, Screenshots i donate link;
+- Plugin Check 2.0.0 u izolovanom WordPress 7.0.2 / PHP 8.3.32 okruženju,
+  svih pet kategorija i oba tipa: `Checks complete. No errors found.`
+
+Plugin Check je namerno pokrenut sa instaliranim, ali neaktivnim Aomark
+paketom i bez aktivnih WooCommerce/Elementor plugina. Time source/package scan
+ne zavisi od poznatog Plugin Check isolated-runtime konflikta sa Elementorom i
+WooCommerce Action Scheduler tabelama na Playground SQLite-u. Funkcionalna
+dependency integracija je odvojeno potvrđena na current i minimum stack-u.
 
 ## 13. Obavezni budući automated gates
 
@@ -601,7 +634,8 @@ GO za završni release-candidate sign-off postoji samo kada:
 - exact commit i ZIP hash su zabeleženi;
 - nema otvorenog P0/P1;
 - nije urađen production deploy;
-- legal/publication hold je eksplicitno pregledan.
+- owner assertion iz [`OWNERSHIP.md`](OWNERSHIP.md) je zabeležen;
+- tehnički i non-baseline publication gateovi su eksplicitno pregledani.
 
 Ovaj GO znači samo tehnički release kandidat. Javno objavljivanje i production
 instalacija i dalje zahtevaju zasebno odobrenje.

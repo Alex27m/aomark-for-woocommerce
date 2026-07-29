@@ -12,7 +12,6 @@
     "assets/",
     "includes/",
     "LICENSE",
-    "README.md",
     "readme.txt"
   ],
   "scripts": {

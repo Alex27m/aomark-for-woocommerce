@@ -1,18 +1,17 @@
 <?php
 /**
  * Plugin Name: Aomark for WooCommerce
- * Plugin URI: https://aomark.com/
  * Description: Theme-neutral WooCommerce catalog, product purchase, and cart widgets for Elementor.
- * Version: 1.0.0-rc.8
+ * Version: 1.0.0
  * Author: Aomark Digital LLC
- * Author URI: https://aomark.com/
+ * Author URI: https://profiles.wordpress.org/alex2703/
  * Text Domain: aomark-for-woocommerce
- * Requires at least: 6.0
+ * Requires at least: 6.2
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce, elementor
  * WC requires at least: 8.0
  * WC tested up to: 10.9
- * License: GPL-2.0-or-later
+ * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  *
  * @package AomarkForWooCommerce
@@ -22,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AOMARK_FOR_WOOCOMMERCE_VERSION', '1.0.0-rc.8' );
+define( 'AOMARK_FOR_WOOCOMMERCE_VERSION', '1.0.0' );
 define( 'AOMARK_FOR_WOOCOMMERCE_FILE', __FILE__ );
 define( 'AOMARK_FOR_WOOCOMMERCE_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AOMARK_FOR_WOOCOMMERCE_URL', plugin_dir_url( __FILE__ ) );

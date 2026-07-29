@@ -39,20 +39,23 @@ M7 rada i omogućava poređenje i oporavak. Kanonski recovery podaci su u
 
 ## 3. Podržani runtime ugovor
 
-Tačan minimum za WordPress, PHP, WooCommerce i Elementor mora biti eksplicitno
-deklarisan tek kada prođe odgovarajući compatibility par. Stari Veltom header
-`WordPress 6.0 / PHP 7.4` nije automatski novi Aomark support ugovor.
+Javni `1.0.0` support ugovor je:
 
-Pre prvog release kandidata mora biti ispunjeno jedno od sledećeg:
+- WordPress 6.2 ili noviji;
+- PHP 7.4 ili noviji;
+- WooCommerce 8.0 ili noviji;
+- Elementor 3.15 ili noviji.
 
-1. deklarisani minimum je integraciono testiran sa međusobno kompatibilnim
-   verzijama WordPressa, WooCommerce-a i Elementora; ili
-2. `Requires at least`, `Requires PHP` i dependency dokumentacija su podignuti
-   na najstariji potpuno kvalifikovan par.
+Tačan `1.0.0` ZIP je integraciono potvrđen na minimum paru WordPress 6.2,
+PHP 7.4.33, WooCommerce 8.0.0, Elementor 3.15.0 i Storefront 4.4.1. QA fixture
+na tom paru eksplicitno uključuje Elementor Flexbox Container zato što je sama
+fixture stranica zapisana container strukturom; to nije dodatni runtime zahtev
+za Aomark widgete.
 
-Aktuelne stabilne verzije čine current matrix. PHP 8.3 i 8.5 moraju proći
-lint i runtime smoke, dok PHP 7.4 ostaje obavezan samo ako ga release header
-zaista podržava.
+Current par je potvrđen na WordPress 7.0.2, PHP 8.3.32, WooCommerce 10.9.4,
+Elementor 4.2.1 i Storefront 4.6.2. PHP 8.5.8 prolazi source lint i security
+runtime smoke; potpuna PHP 8.5 WordPress integracija ostaje zaseban matrix
+gate. Stari Veltom `WordPress 6.0` header nije prenet u Aomark support ugovor.
 
 ## 4. Release widgeti
 
@@ -360,14 +363,20 @@ Cilj je WCAG 2.2 AA za plugin-owned UI.
 - Automatsko prepisivanje postojećih Elementor Veltom dokumenata.
 - Production install ili javna distribucija pre odvojenog release odobrenja.
 
-## 16. Legal i publication hold
+## 16. Owner assertion i publication hold
 
-Kod može biti razvijen i testiran, ali javna objava je **HOLD** dok vlasnik ne
-odobri tačan release kandidat i dok nisu završeni:
+Owner assertion iz [`OWNERSHIP.md`](OWNERSHIP.md) potvrđuje da je Veltom
+baseline originalni vlasnikov plugin i da Aomark Digital LLC ima pravo da ga
+menja, relicencira i objavi. Baseline ownership/relicensing zato nije legalni
+blocker; njegovi commit/tag/ZIP/bundle oslonci ostaju recovery/provenance
+istorija.
+
+Javna objava je i dalje **HOLD** dok vlasnik ne odobri tačan release kandidat i
+dok nisu završeni:
 
 - provera WooCommerce/WordPress/Elementor trademark i directory naming pravila;
-- potvrda GPL-kompatibilne licence za kod i sve assete;
-- third-party notices, attribution i provenance;
+- potvrda GPL-kompatibilnih licenci za third-party kod i sve assete;
+- potrebni third-party notices i attribution;
 - privacy disclosure i readme;
 - autor/publisher identitet Aomark Digital LLC;
 - security, accessibility, compatibility i package review;
@@ -375,8 +384,13 @@ odobri tačan release kandidat i dok nisu završeni:
 - finalni ZIP hash, tag, changelog i rollback owner;
 - odluka o WordPress.org, Aomark sajtu ili drugom kanalu objave.
 
-M7-04 freebie stranica i WordPress.org submission nisu implicitno odobreni
-ovom specifikacijom.
+Vlasnik je 2026-07-29 eksplicitno zatražio pripremu i, kada portal dozvoli,
+WordPress.org submission preko naloga `alex2703`. To ne ukida tehnički HOLD za
+javnu stabilnu objavu. Portal trenutno ne nudi novu prijavu zato što je
+postojeći Aomark Writer review označen kao `waiting on action from user`;
+`1.0.0` upload zato nije izvršen.
+
+M7-04 freebie stranica nije implicitno odobrena ovim zahtevom.
 
 ## 17. Definition of Done
 
@@ -396,5 +410,5 @@ M7-02/M7-03 se mogu zatvoriti tek kada:
 10. Veltom QA i potpuno neutralni WooCommerce setup imaju zabeležen PASS.
 11. PHP/JS checks, behavioral contracts, Plugin Check, package hygiene i
     clean-install smoke su zeleni.
-12. Nema direktnog production deploya; legal/publication hold ostaje dok nije
-    zasebno odobren.
+12. Nema direktnog production deploya; tačan public release kandidat zahteva
+    zasebno owner odobrenje, dok baseline ownership/relicensing nije blocker.

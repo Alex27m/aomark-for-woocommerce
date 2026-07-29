@@ -2,11 +2,49 @@
 
 Datum: 2026-07-29
 Okruženje: lokalni disposable WordPress Playground, nije production
-Rezultat: **PARTIAL — exact RC8 ZIP na Storefront-u, Plugin Check i fresh-server security/concurrency su prošli; preostali release gateovi još nisu zatvoreni**
+Rezultat: **PARTIAL — exact `1.0.0` ZIP je prošao current/minimum Storefront,
+Plugin Check i fresh-server security/concurrency; preostali master-plan release
+gateovi još nisu zatvoreni**
 
 `PASS` znači da je navedena provera neposredno potvrđena u opisanom run-u.
 `PARTIAL` znači da je potvrđen samo navedeni deo. `BLOCKED` znači da dokaz
 potreban za finalni Stage B ili release sign-off nije prikupljen.
+
+## `1.0.0` submission-candidate overlay
+
+Ovaj overlay dopunjuje, ali ne prepisuje istorijski RC8 dokaz ispod.
+
+| Stavka | Rezultat |
+|---|---|
+| Exact ZIP | `dist/aomark-for-woocommerce.zip`, 275.575 B |
+| ZIP SHA-256 | `F8B6AEC898375F977523DCBE390E8D5FC20F35D2E5D93E7925229C98F0C73A75` |
+| Package hygiene | PASS, 12 byte-identičnih allowlisted fajlova u jednom `aomark-for-woocommerce/` wrapper-u; bez docs/tests/logova/mapova/nested ZIP-a ili Veltom/client tragova |
+| Deterministički build | PASS, dva uzastopna builda imaju isti broj bajtova i SHA-256 |
+| Current stack | PASS — WordPress 7.0.2, PHP 8.3.32, WooCommerce 10.9.4, Elementor 4.2.1, Storefront 4.6.2 |
+| Declared minimum | PASS — WordPress 6.2, PHP 7.4.33, WooCommerce 8.0.0, Elementor 3.15.0, Storefront 4.4.1 |
+| Plugin Check | PASS — Plugin Check 2.0.0, General/Plugin Repo/Security/Performance/Accessibility i Error/Warning: `Checks complete. No errors found.` |
+| Readme validator | PASS — nema error-a ni warning-a; samo opcione napomene za Upgrade Notice, Screenshots i donate link |
+| PHP/JS/static | PASS — JS syntax, static contracts, PHP 8.3.32/8.5.8 lint 11/11 i security runtime smoke |
+
+Current exact-ZIP browser run potvrdio je dva kataloga, archive title/opis,
+realne term URL-ove, AJAX `price-desc` redosled `$80/$79/$78`, SKU pretragu,
+Back/Forward restore, variable `Small` (`$31`, stock `5`), native catalog
+add-to-cart i live cart count.
+
+Minimum exact-ZIP browser run potvrdio je dva kataloga, dva Product Purchase
+widgeta, cart widget, realne parent/child term URL-ove, AJAX `price-desc`
+redosled `$80/$79/$78`, SKU pretragu na jedan `Neutral Simple Product`,
+SSR deep-link search i page 2, kao i variable `Small` (`$31`, stock `5`,
+variation ID `17`, aktivno add-to-cart dugme). Anonymous security smoke je
+vratio očekivane `405/200/400/413` granice, bez auth cookie-ja ili response
+`Set-Cookie`, uz 10/10 uspešnih paralelnih payload-a za 11.998 ms. To je
+funkcionalni SQLite smoke, ne performance ili MySQL dokaz.
+
+Izolovani Plugin Check server nije aktivirao Aomark runtime dependency-je.
+Time je source/package scan odvojen od poznatog Plugin Check isolated-runtime
+konflikta sa aktivnim Elementorom i WooCommerce Action Scheduler tabelama na
+Playground SQLite-u. Current i minimum dependency funkcionalnost potvrđene su
+u zasebnim čistim serverima.
 
 ## Okruženje i fixture
 
@@ -150,15 +188,20 @@ Ovo potvrđuje lokalni QA runtime artefakt, ne Aomark release paket.
 - Test-only archive harness proverava realne Woo archive URL-ove i history
   pravilo, ali ne Elementor Pro Theme Builder template i display conditions.
 - Storefront je potvrđen, ali aktuelna block tema nije testirana.
-- PHP 7.4 parser je prošao, ali PHP 7.4 WordPress/WooCommerce integration,
-  kompletna verziona matrica i MySQL-backed run nisu izvršeni.
+- RC8 je imao samo PHP 7.4 parser dokaz. Exact `1.0.0` je naknadno prošao
+  declared-minimum WordPress/WooCommerce/Elementor browser integraciju; PHP
+  8.5 full integration, kompletna šira verziona matrica i MySQL-backed run
+  nisu izvršeni.
 - Završni axe, screen-reader, zoom i performance dataset sign-off nisu
   izvršeni.
 - Fresh-server 20-request rezultat potvrđuje funkcionalnu izolaciju i stabilan
   odgovor na SQLite-u; ne potvrđuje throughput, memory budget ili MySQL locking.
 - Nije izvršen production deploy niti ga ovaj dokument odobrava.
-- Public release ostaje na legal/ownership HOLD-u dok vlasnik ne potvrdi
-  pravo relicenciranja baseline koda.
+- Owner assertion iz [`../OWNERSHIP.md`](../OWNERSHIP.md) zatvara baseline
+  ownership/relicensing pitanje. Immutable baseline i post-RC8 bundle ostaju
+  recovery/provenance istorija, ali nisu legalni blocker.
+- Public release ostaje HOLD do preostalih tehničkih QA gateova i zasebnog
+  odobrenja tačnog release kandidata.
 
 ## Sledeći gate-ovi
 
@@ -167,8 +210,8 @@ Ovo potvrđuje lokalni QA runtime artefakt, ne Aomark release paket.
 2. Ponoviti funkcionalnu matricu na aktuelnoj WordPress block temi.
 3. Proveriti Elementor Pro archive template i display conditions u
    odgovarajućem QA okruženju.
-4. Pokrenuti PHP 7.4 WordPress/WooCommerce i MySQL-backed integration run.
+4. Pokrenuti MySQL-backed integration run i PHP 8.5 full integration.
 5. Izvršiti zoom, axe i screen-reader proveru, zatim performance dataset
    gateove.
-6. Završiti legal/ownership odluku pre bilo kakvog public release-a; postojeći
-   post-RC8 recovery bundle i immutable baseline zadržati do isteka retentiona.
+6. Zadržati post-RC8 recovery bundle i immutable baseline do isteka retentiona;
+   završiti tehničke gateove i zasebno odobriti tačan public release kandidat.
