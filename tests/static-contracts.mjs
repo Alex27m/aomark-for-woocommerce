@@ -218,6 +218,26 @@ assert.match(
 	'Initial history must use the server-authoritative canonical state URL.',
 );
 assert.match(
+	javascriptSource,
+	/getAttribute\(\s*['"]data-history-enabled['"]\s*\)\s*!==\s*['"]false['"]/,
+	'Catalog history ownership must honor the server render context.',
+);
+assert.match(
+	javascriptSource,
+	/if\s*\(\s*!instance\.historyEnabled\s*\)\s*\{\s*return;/,
+	'Catalogs rendered without history permission must never own the browser URL.',
+);
+assert.match(
+	phpSource,
+	/data-history-enabled/,
+	'Catalog markup must declare whether the current render may own browser history.',
+);
+assert.match(
+	phpSource,
+	/function\s+is_history_enabled\(\)[\s\S]*?\bis_preview\(\)[\s\S]*?is_edit_mode[\s\S]*?is_preview_mode/,
+	'WordPress and Elementor preview or edit renders must disable catalog history ownership.',
+);
+assert.match(
 	phpSource,
 	/MAX_REQUEST_BYTES/,
 	'The public catalog endpoint must enforce an explicit request-size bound.',

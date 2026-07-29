@@ -92,6 +92,10 @@
 	}
 
 	function assignHistoryOwner(instance) {
+		if (!instance.historyEnabled) {
+			return;
+		}
+
 		if (!historyOwner || !historyOwner.root.isConnected) {
 			historyOwner = instance;
 			instance.root.setAttribute('data-history-owner', 'true');
@@ -107,7 +111,7 @@
 		historyOwner = null;
 		window.setTimeout(function () {
 			instanceRegistry.forEach(function (candidate) {
-				if (!historyOwner && candidate.root.isConnected) {
+				if (!historyOwner && candidate.historyEnabled && candidate.root.isConnected) {
 					assignHistoryOwner(candidate);
 				}
 			});
@@ -120,6 +124,7 @@
 		this.descriptor = root.getAttribute('data-descriptor') || '';
 		this.signature = root.getAttribute('data-signature') || '';
 		this.state = cloneState(parseJson(root.getAttribute('data-state') || '{}', {}));
+		this.historyEnabled = root.getAttribute('data-history-enabled') !== 'false';
 		this.requestController = null;
 		this.lifecycleController = new AbortController();
 		this.requestSequence = 0;

@@ -1297,6 +1297,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 			: 'h1';
 		$archive_title = Aomark_For_WooCommerce_Catalog::get_archive_title( $settings, $state );
 		$description   = Aomark_For_WooCommerce_Catalog::get_archive_description_html( $settings, $state['term_id'] );
+		$history_enabled = $this->is_history_enabled();
 
 		echo '<section class="aomark-wc-catalog aomark-wc-catalog--sidebar-' . esc_attr( $sidebar_position ) . '"'
 			. ' id="' . esc_attr( $instance_id ) . '"'
@@ -1305,6 +1306,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 			. ' data-signature="' . esc_attr( $signed['signature'] ) . '"'
 			. ' data-state="' . esc_attr( wp_json_encode( $state ) ) . '"'
 			. ' data-state-url="' . esc_url( Aomark_For_WooCommerce_Catalog::build_state_url( $settings, $state ) ) . '"'
+			. ' data-history-enabled="' . esc_attr( $history_enabled ? 'true' : 'false' ) . '"'
 			. ' data-mobile-breakpoint="' . esc_attr( $settings['mobile_breakpoint'] ) . '">';
 
 		echo '<p class="aomark-wc-catalog__status screen-reader-text" role="status" aria-live="polite" aria-atomic="true"></p>';
@@ -1355,6 +1357,39 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 		}
 
 		echo '</div></div></section>';
+	}
+
+	/**
+	 * Determine whether this render may own the browser history.
+	 *
+	 * Elementor edit and preview renders are embedded tooling surfaces. Catalog
+	 * interactions remain functional there, but must never replace their URLs.
+	 *
+	 * @return bool
+	 */
+	private function is_history_enabled() {
+		if ( is_preview() ) {
+			return false;
+		}
+
+		$elementor = \Elementor\Plugin::$instance;
+		if (
+			isset( $elementor->editor )
+			&& method_exists( $elementor->editor, 'is_edit_mode' )
+			&& $elementor->editor->is_edit_mode()
+		) {
+			return false;
+		}
+
+		if (
+			isset( $elementor->preview )
+			&& method_exists( $elementor->preview, 'is_preview_mode' )
+			&& $elementor->preview->is_preview_mode()
+		) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**
