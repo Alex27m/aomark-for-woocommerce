@@ -808,6 +808,11 @@
 	color: #b42318;
 }
 
+.aomark-wc-purchase--hide-stock .stock,
+.aomark-wc-purchase--hide-stock .woocommerce-variation-availability {
+	display: none !important;
+}
+
 .aomark-wc-purchase form.cart,
 .aomark-wc-purchase .woocommerce-variation-add-to-cart {
 	align-items: stretch;

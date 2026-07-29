@@ -153,8 +153,13 @@ assert.match(
 );
 assert.match(
 	phpSource,
-	/function\s+filter_native_stock_html\(/,
-	'The product purchase widget must retain its scoped native stock filter.',
+	/aomark-wc-purchase--hide-stock/,
+	'The product purchase widget must identify instances that suppress native stock output.',
+);
+assert.match(
+	distributableSource,
+	/\.aomark-wc-purchase--hide-stock\s+\.woocommerce-variation-availability/,
+	'Stock-disabled widgets must hide variation availability loaded after the initial render.',
 );
 
 assert.match(phpSource, /['"]AomarkWooConfig['"]/, 'PHP must publish the canonical JavaScript config object.');
