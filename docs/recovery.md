@@ -89,7 +89,7 @@ ebbbbbf2906389bb5b364d4dadd601840e9192cd refs/heads/main
 383ce5f9729c1bf27bb925a67192f458d7a3f8c3 HEAD
 ```
 
-Bundle time obuhvata sav RC8 runtime/test kod i QA/spec evidence kroz
+Bundle obuhvata sav RC8 runtime/test kod i QA/spec evidence kroz
 `383ce5f`. Ovaj manifest-only zapis njegovog hash-a namerno dolazi posle
 bundle-a i zato nije deo tog bundle HEAD-a; time se izbegava nerešiva
 self-hash rekurzija. Za proveru:
