@@ -92,7 +92,7 @@ final class Aomark_For_WooCommerce_Plugin {
 		);
 
 		wp_register_script(
-			'aomark-for-woocommerce',
+			'aomark-for-woocommerce-catalog',
 			AOMARK_FOR_WOOCOMMERCE_URL . 'assets/js/catalog.js',
 			array( 'jquery' ),
 			AOMARK_FOR_WOOCOMMERCE_VERSION,
@@ -100,7 +100,7 @@ final class Aomark_For_WooCommerce_Plugin {
 		);
 
 		wp_localize_script(
-			'aomark-for-woocommerce',
+			'aomark-for-woocommerce-catalog',
 			'AomarkWooConfig',
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
@@ -117,25 +117,67 @@ final class Aomark_For_WooCommerce_Plugin {
 			)
 		);
 
+		wp_register_script(
+			'aomark-for-woocommerce-purchase',
+			AOMARK_FOR_WOOCOMMERCE_URL . 'assets/js/purchase.js',
+			array( 'jquery' ),
+			AOMARK_FOR_WOOCOMMERCE_VERSION,
+			true
+		);
+
 		$this->assets_registered = true;
 	}
 
 	/**
-	 * Enqueue shared frontend assets from widgets and shortcodes.
+	 * Enqueue the catalog runtime and shared scoped styles.
 	 *
-	 * @param bool $needs_cart_fragments Whether live cart fragments are needed.
 	 * @return void
 	 */
-	public static function enqueue_assets( $needs_cart_fragments = false ) {
+	public static function enqueue_catalog_assets() {
 		$plugin = self::instance();
 		$plugin->register_assets();
 
 		wp_enqueue_style( 'aomark-for-woocommerce' );
-		wp_enqueue_script( 'aomark-for-woocommerce' );
+		wp_enqueue_script( 'aomark-for-woocommerce-catalog' );
+	}
+
+	/**
+	 * Enqueue only the assets needed by cart widgets and shortcodes.
+	 *
+	 * @param bool $needs_cart_fragments Whether live cart fragments are needed.
+	 * @return void
+	 */
+	public static function enqueue_cart_assets( $needs_cart_fragments = false ) {
+		$plugin = self::instance();
+		$plugin->register_assets();
+
+		wp_enqueue_style( 'aomark-for-woocommerce' );
 
 		if ( $needs_cart_fragments && wp_script_is( 'wc-cart-fragments', 'registered' ) ) {
 			wp_enqueue_script( 'wc-cart-fragments' );
 		}
+	}
+
+	/**
+	 * Enqueue the purchase initializer and its optional WooCommerce variation runtime.
+	 *
+	 * The WooCommerce dependency is intentionally selected at render time because
+	 * simple products and purchase-form-disabled widgets do not need it.
+	 *
+	 * @param bool $needs_variations Whether a variable purchase form was rendered.
+	 * @return void
+	 */
+	public static function enqueue_purchase_assets( $needs_variations = false ) {
+		$plugin = self::instance();
+		$plugin->register_assets();
+
+		wp_enqueue_style( 'aomark-for-woocommerce' );
+
+		if ( $needs_variations && wp_script_is( 'wc-add-to-cart-variation', 'registered' ) ) {
+			wp_enqueue_script( 'wc-add-to-cart-variation' );
+		}
+
+		wp_enqueue_script( 'aomark-for-woocommerce-purchase' );
 	}
 
 	/**

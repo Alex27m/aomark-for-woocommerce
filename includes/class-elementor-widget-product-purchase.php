@@ -73,7 +73,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 	 * @return array
 	 */
 	public function get_script_depends() {
-		return array( 'wc-add-to-cart-variation', 'aomark-for-woocommerce' );
+		return array( 'aomark-for-woocommerce-purchase' );
 	}
 
 	/**
@@ -433,10 +433,8 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 
 		$show_purchase_form = self::enabled( $settings, 'show_purchase_form', true );
 		$show_stock         = self::enabled( $settings, 'show_stock', true );
-		Aomark_For_WooCommerce_Plugin::enqueue_assets();
-		if ( $show_purchase_form && $product->is_type( 'variable' ) && wp_script_is( 'wc-add-to-cart-variation', 'registered' ) ) {
-			wp_enqueue_script( 'wc-add-to-cart-variation' );
-		}
+		$needs_variations   = $show_purchase_form && $product->is_type( 'variable' );
+		Aomark_For_WooCommerce_Plugin::enqueue_purchase_assets( $needs_variations );
 
 		$previous_product = isset( $GLOBALS['product'] ) ? $GLOBALS['product'] : null;
 		$previous_post    = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;

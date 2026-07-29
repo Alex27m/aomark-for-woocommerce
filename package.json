@@ -16,7 +16,7 @@
     "readme.txt"
   ],
   "scripts": {
-    "lint:js": "node --check scripts/build-plugin.mjs && node --check tests/static-contracts.mjs && node --check assets/js/catalog.js",
+    "lint:js": "node --check scripts/build-plugin.mjs && node --check tests/static-contracts.mjs && node --check assets/js/catalog.js && node --check assets/js/purchase.js",
     "test": "npm run test:static",
     "test:static": "node tests/static-contracts.mjs",
     "build": "node scripts/build-plugin.mjs",

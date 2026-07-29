@@ -6,6 +6,8 @@
 	var historyOwner = null;
 	var historyKey = 'aomarkWooCatalog';
 	var instanceRegistry = new Map();
+	var lifecycleObserver = null;
+	var elementorHookRegistered = false;
 
 	function parseJson(value, fallback) {
 		try {
@@ -47,13 +49,83 @@
 		}
 	}
 
-	function debounce(callback, delay) {
+	function preserveScopedCatalogParams(value) {
+		try {
+			var target = new URL(value, window.location.href);
+			var current = new URL(window.location.href);
+			var scopedPattern = /^aomark_(?:term|page|search|orderby)_[a-z0-9_-]{1,24}$/;
+			var targetScopedNames = [];
+			target.searchParams.forEach(function (parameterValue, parameterName) {
+				if (scopedPattern.test(parameterName)) {
+					targetScopedNames.push(parameterName);
+				}
+			});
+			targetScopedNames.forEach(function (parameterName) {
+				target.searchParams.delete(parameterName);
+			});
+			current.searchParams.forEach(function (parameterValue, parameterName) {
+				if (scopedPattern.test(parameterName)) {
+					target.searchParams.set(parameterName, parameterValue);
+				}
+			});
+			return target.href;
+		} catch (error) {
+			return value;
+		}
+	}
+
+	function mergeCatalogStateUrl(instance, value) {
+		if (instance.historyEnabled) {
+			return preserveScopedCatalogParams(value);
+		}
+
+		try {
+			var target = new URL(value, window.location.href);
+			var current = new URL(window.location.href);
+			var suffix = instance.urlScope ? '_' + instance.urlScope : '';
+			var ownKeys = [
+				'aomark_term' + suffix,
+				'aomark_page' + suffix,
+				'aomark_search' + suffix,
+				(instance.urlScope ? 'aomark_orderby' + suffix : 'orderby'),
+			];
+
+			ownKeys.forEach(function (parameterName) {
+				current.searchParams.delete(parameterName);
+				if (target.searchParams.has(parameterName)) {
+					current.searchParams.set(parameterName, target.searchParams.get(parameterName));
+				}
+			});
+			return current.href;
+		} catch (error) {
+			return value;
+		}
+	}
+
+	function debounce(callback, delay, signal) {
 		var timeout = 0;
+		if (signal) {
+			signal.addEventListener(
+				'abort',
+				function () {
+					window.clearTimeout(timeout);
+					timeout = 0;
+				},
+				{ once: true },
+			);
+		}
 		return function () {
+			if (signal && signal.aborted) {
+				return;
+			}
 			var context = this;
 			var args = arguments;
 			window.clearTimeout(timeout);
 			timeout = window.setTimeout(function () {
+				timeout = 0;
+				if (signal && signal.aborted) {
+					return;
+				}
 				callback.apply(context, args);
 			}, delay);
 		};
@@ -100,6 +172,9 @@
 			historyOwner = instance;
 			instance.root.setAttribute('data-history-owner', 'true');
 			instance.seedHistory();
+			if (instance.initialDocumentTitle) {
+				document.title = instance.initialDocumentTitle;
+			}
 		}
 	}
 
@@ -118,13 +193,41 @@
 		}, 0);
 	}
 
+	function syncAllStateLinks() {
+		instanceRegistry.forEach(function (catalog) {
+			if (catalog.root.isConnected) {
+				catalog.syncStateLinks();
+			}
+		});
+	}
+
+	function cleanupDisconnectedInstances() {
+		instanceRegistry.forEach(function (catalog) {
+			if (!catalog.root.isConnected) {
+				catalog.destroy();
+			}
+		});
+	}
+
+	function observeCatalogLifecycle() {
+		if (lifecycleObserver || typeof window.MutationObserver !== 'function' || !document.documentElement) {
+			return;
+		}
+
+		lifecycleObserver = new window.MutationObserver(cleanupDisconnectedInstances);
+		lifecycleObserver.observe(document.documentElement, { childList: true, subtree: true });
+	}
+
 	function Catalog(root) {
 		this.root = root;
 		this.id = root.getAttribute('data-instance-id') || 'catalog';
 		this.descriptor = root.getAttribute('data-descriptor') || '';
 		this.signature = root.getAttribute('data-signature') || '';
 		this.state = cloneState(parseJson(root.getAttribute('data-state') || '{}', {}));
+		this.initialDocumentTitle = root.getAttribute('data-document-title') || '';
 		this.historyEnabled = root.getAttribute('data-history-enabled') !== 'false';
+		this.urlStateEnabled = root.getAttribute('data-url-state-enabled') !== 'false';
+		this.urlScope = (root.getAttribute('data-url-scope') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
 		this.requestController = null;
 		this.lifecycleController = new AbortController();
 		this.requestSequence = 0;
@@ -145,8 +248,16 @@
 		this.root.classList.add('aomark-wc-has-js');
 		this.bind();
 		this.syncResponsiveMode();
-		assignHistoryOwner(this);
+		var registeredCatalog = instanceRegistry.get(this.id);
+		if (registeredCatalog && registeredCatalog !== this) {
+			registeredCatalog.destroy();
+		}
 		instanceRegistry.set(this.id, this);
+		assignHistoryOwner(this);
+		if (historyOwner !== this && this.urlStateEnabled) {
+			this.seedHistory();
+		}
+		this.syncStateLinks();
 	}
 
 	Catalog.prototype.bind = function () {
@@ -235,7 +346,7 @@
 						Object.assign({}, self.state, { search: searchInput.value.trim(), page: 1 }),
 						{ history: commit, focusResults: false, searchSession: true },
 					);
-				}, 350),
+				}, 350, signal),
 				{ signal: signal },
 			);
 			searchInput.addEventListener(
@@ -270,18 +381,21 @@
 	};
 
 	Catalog.prototype.seedHistory = function () {
-		if (historyOwner !== this) {
+		if (!this.urlStateEnabled) {
 			return;
 		}
-		var initialUrl = this.root.getAttribute('data-state-url') || window.location.href;
+		var initialUrl = historyOwner === this
+			? mergeCatalogStateUrl(this, this.root.getAttribute('data-state-url') || window.location.href)
+			: window.location.href;
 		window.history.replaceState(historyPayload(this, this.state), document.title, initialUrl);
 	};
 
 	Catalog.prototype.commitHistory = function (mode, url) {
-		if (historyOwner !== this || mode === 'none' || !url) {
+		if (!this.urlStateEnabled || mode === 'none' || !url) {
 			return;
 		}
 
+		url = mergeCatalogStateUrl(this, url);
 		var current = window.history.state && window.history.state[historyKey];
 		var currentState = current && current[this.id] ? current[this.id] : null;
 		if (statesEqual(currentState, this.state) && absoluteUrl(url) === absoluteUrl(window.location.href)) {
@@ -296,15 +410,19 @@
 		}
 	};
 
-	Catalog.prototype.restoreHistory = function (event) {
-		var catalogs = event.state && event.state[historyKey];
-		if (!catalogs || !catalogs[this.id]) {
-			window.location.reload();
-			return;
-		}
-
+	Catalog.prototype.restoreHistory = function (state, focusResults) {
 		this.searchSessionCommitted = false;
-		this.query(cloneState(catalogs[this.id]), { history: 'none', focusResults: true });
+		this.query(cloneState(state), { history: 'none', focusResults: focusResults === true });
+	};
+
+	Catalog.prototype.syncStateLinks = function () {
+		var self = this;
+		var links = this.root.querySelectorAll(
+			'.aomark-wc-catalog__category-link[href], .aomark-wc-catalog__page[href], .aomark-wc-product-card__taxonomy a[href]',
+		);
+		Array.prototype.forEach.call(links, function (link) {
+			link.href = mergeCatalogStateUrl(self, link.href);
+		});
 	};
 
 	Catalog.prototype.query = function (nextState, options) {
@@ -312,6 +430,9 @@
 		var settings = options || {};
 		nextState = cloneState(nextState);
 
+		if (this.lifecycleController.signal.aborted || !this.root.isConnected) {
+			return;
+		}
 		if (this.requestController) {
 			this.requestController.abort();
 			this.requestController = null;
@@ -364,6 +485,7 @@
 				self.applyResponse(data);
 				self.showNotice('');
 				self.commitHistory(settings.history || 'none', data.stateUrl || '');
+				syncAllStateLinks();
 				if (settings.searchSession && settings.history === 'push') {
 					self.searchSessionCommitted = true;
 				}
@@ -600,7 +722,7 @@
 
 	Catalog.prototype.restoreBackground = function () {
 		this.inertedBackground.forEach(function (element) {
-			if (element && element.isConnected) {
+			if (element) {
 				element.removeAttribute('inert');
 			}
 		});
@@ -638,12 +760,15 @@
 	};
 
 	Catalog.prototype.destroy = function () {
+		this.requestSequence++;
 		if (this.requestController) {
 			this.requestController.abort();
 		}
 		this.lifecycleController.abort();
 		this.restoreBackground();
-		instanceRegistry.delete(this.id);
+		if (instanceRegistry.get(this.id) === this) {
+			instanceRegistry.delete(this.id);
+		}
 		releaseHistoryOwner(this);
 		instances.delete(this.root);
 	};
@@ -662,34 +787,6 @@
 		instances.set(root, catalog);
 	}
 
-	function initializeVariations(scope) {
-		if (!window.jQuery || typeof window.jQuery.fn.wc_variation_form !== 'function') {
-			return;
-		}
-
-		var forms = scope.querySelectorAll ? scope.querySelectorAll('.aomark-wc-purchase form.variations_form') : [];
-		Array.prototype.forEach.call(forms, function (form) {
-			if (
-				form.getAttribute('data-aomark-variation-ready') === 'true' ||
-				form.getAttribute('data-aomark-variation-pending') === 'true'
-			) {
-				return;
-			}
-			form.setAttribute('data-aomark-variation-pending', 'true');
-			window.setTimeout(function () {
-				form.removeAttribute('data-aomark-variation-pending');
-				if (
-					!form.isConnected ||
-					form.getAttribute('data-aomark-variation-ready') === 'true' ||
-					typeof window.jQuery.fn.wc_variation_form !== 'function'
-				) {
-					return;
-				}
-				window.jQuery(form).wc_variation_form();
-			}, 180);
-		});
-	}
-
 	function initializeScope(scope) {
 		if (!scope) {
 			return;
@@ -699,31 +796,67 @@
 		}
 		var catalogs = scope.querySelectorAll ? scope.querySelectorAll('.aomark-wc-catalog') : [];
 		Array.prototype.forEach.call(catalogs, initializeCatalog);
-		initializeVariations(scope);
 	}
 
 	window.addEventListener('popstate', function (event) {
-		if (historyOwner && historyOwner.root.isConnected) {
-			historyOwner.restoreHistory(event);
+		var catalogs = event.state && event.state[historyKey];
+		var mustReload = !catalogs;
+
+		if (!mustReload) {
+			instanceRegistry.forEach(function (catalog) {
+				if (!catalog.urlStateEnabled || !catalog.root.isConnected) {
+					return;
+				}
+				if (!catalogs[catalog.id]) {
+					mustReload = true;
+					return;
+				}
+				if (!statesEqual(catalog.state, catalogs[catalog.id])) {
+					catalog.restoreHistory(catalogs[catalog.id], catalog === historyOwner);
+				}
+			});
+			syncAllStateLinks();
+		}
+
+		if (mustReload) {
+			window.location.reload();
 		}
 	});
 
-	document.addEventListener('DOMContentLoaded', function () {
+	function initializeDocument() {
 		initializeScope(document);
-	});
+		observeCatalogLifecycle();
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initializeDocument, { once: true });
+	} else {
+		initializeDocument();
+	}
 
 	if (window.jQuery) {
-		window.jQuery(document.body).on(
-			'wc_variation_form.aomarkWoo',
-			'.aomark-wc-purchase form.variations_form',
-			function () {
-				this.setAttribute('data-aomark-variation-ready', 'true');
-				this.removeAttribute('data-aomark-variation-pending');
-			},
-		);
+		var pendingCartButtons = new WeakMap();
+		var rejectedDuplicateButtons = new WeakSet();
+		var clearPendingCartButton = function ($button) {
+			var button = $button && $button[0] ? $button[0] : null;
+			if (!button) {
+				return;
+			}
+			var timeout = pendingCartButtons.get(button);
+			if (timeout) {
+				window.clearTimeout(timeout);
+			}
+			pendingCartButtons.delete(button);
+			rejectedDuplicateButtons.delete(button);
+			$button.removeClass('is-adding').removeAttr('aria-disabled');
+		};
 
-		window.jQuery(window).on('elementor/frontend/init', function () {
-			if (!window.elementorFrontend || !window.elementorFrontend.hooks) {
+		var registerElementorCatalogHook = function () {
+			if (
+				elementorHookRegistered
+				|| !window.elementorFrontend
+				|| !window.elementorFrontend.hooks
+			) {
 				return;
 			}
 			window.elementorFrontend.hooks.addAction(
@@ -732,14 +865,44 @@
 					initializeScope($scope && $scope[0] ? $scope[0] : document);
 				},
 			);
-			window.elementorFrontend.hooks.addAction(
-				'frontend/element_ready/aomark_wc_product_purchase.default',
-				function ($scope) {
-					initializeVariations($scope && $scope[0] ? $scope[0] : document);
-				},
-			);
-		});
+			elementorHookRegistered = true;
+		};
+		window.jQuery(window).on('elementor/frontend/init', registerElementorCatalogHook);
+		registerElementorCatalogHook();
 
+		window.jQuery(document.body).on(
+			'should_send_ajax_request.adding_to_cart.aomarkWoo',
+			function (event, $button) {
+				var button = $button && $button[0] ? $button[0] : null;
+				var root = button ? button.closest('.aomark-wc-catalog') : null;
+				if (!root) {
+					return undefined;
+				}
+				if (pendingCartButtons.has(button)) {
+					rejectedDuplicateButtons.add(button);
+					event.stopImmediatePropagation();
+					return false;
+				}
+
+				var timeout = window.setTimeout(function () {
+					clearPendingCartButton($button);
+				}, 60000);
+				pendingCartButtons.set(button, timeout);
+				$button.addClass('is-adding').attr('aria-disabled', 'true');
+				return undefined;
+			},
+		);
+		window.jQuery(document.body).on(
+			'ajax_request_not_sent.adding_to_cart.aomarkWoo',
+			function (event, fragments, cartHash, $button) {
+				var button = $button && $button[0] ? $button[0] : null;
+				if (button && rejectedDuplicateButtons.has(button)) {
+					rejectedDuplicateButtons.delete(button);
+					return;
+				}
+				clearPendingCartButton($button);
+			},
+		);
 		window.jQuery(document.body).on('adding_to_cart.aomarkWoo', function (event, $button) {
 			var root = $button && $button[0] ? $button[0].closest('.aomark-wc-catalog') : null;
 			if (root && $button.addClass) {
@@ -751,7 +914,8 @@
 			if (!root || !$button.removeClass) {
 				return;
 			}
-			$button.removeClass('is-adding').addClass('is-added');
+			clearPendingCartButton($button);
+			$button.addClass('is-added');
 			var catalog = instances.get(root);
 			if (catalog) {
 				catalog.announce(config.i18n && config.i18n.added ? config.i18n.added : 'Added to cart');

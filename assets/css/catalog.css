@@ -5,6 +5,7 @@
 
 .aomark-wc-catalog,
 .aomark-wc-cart-widget,
+.aomark-wc-cart-link,
 .aomark-wc-cart-count-shell,
 .aomark-wc-purchase {
 	box-sizing: border-box;
@@ -20,6 +21,12 @@
 .aomark-wc-cart-widget *,
 .aomark-wc-cart-widget *::before,
 .aomark-wc-cart-widget *::after,
+.aomark-wc-cart-link *,
+.aomark-wc-cart-link *::before,
+.aomark-wc-cart-link *::after,
+.aomark-wc-cart-count-shell *,
+.aomark-wc-cart-count-shell *::before,
+.aomark-wc-cart-count-shell *::after,
 .aomark-wc-purchase *,
 .aomark-wc-purchase *::before,
 .aomark-wc-purchase *::after {
@@ -42,6 +49,8 @@
 
 .aomark-wc-catalog .screen-reader-text,
 .aomark-wc-cart-widget .screen-reader-text,
+.aomark-wc-cart-link .screen-reader-text,
+.aomark-wc-cart-count-shell .screen-reader-text,
 .aomark-wc-purchase .screen-reader-text {
 	border: 0;
 	clip: rect(1px, 1px, 1px, 1px);
@@ -70,6 +79,7 @@
 
 .aomark-wc-catalog a,
 .aomark-wc-cart-widget a,
+.aomark-wc-cart-link,
 .aomark-wc-purchase a {
 	text-decoration-thickness: 0.08em;
 	text-underline-offset: 0.14em;
@@ -80,6 +90,7 @@
 .aomark-wc-catalog input:focus-visible,
 .aomark-wc-catalog select:focus-visible,
 .aomark-wc-cart-widget a:focus-visible,
+.aomark-wc-cart-link:focus-visible,
 .aomark-wc-purchase a:focus-visible,
 .aomark-wc-purchase button:focus-visible,
 .aomark-wc-purchase input:focus-visible,
@@ -608,8 +619,11 @@
 .aomark-wc-catalog__description {
 	border-top: 1px solid var(--aomark-wc-border);
 	color: #374151;
+	margin-inline: auto;
 	margin-top: 32px;
+	max-width: 100%;
 	padding-top: 24px;
+	width: 100%;
 }
 
 .aomark-wc-catalog__description > :first-child,

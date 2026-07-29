@@ -4,7 +4,7 @@ Tags: woocommerce, elementor, product catalog, ajax filters, cart
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.0-rc.6
+Stable tag: 1.0.0-rc.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,7 @@ Aomark for WooCommerce provides three scoped Elementor widgets:
 * Cart Button: an accessible cart, checkout, or custom link with an optional live cart count.
 * Product Purchase: WooCommerce's native simple, variable, grouped, external, and extension product-type purchase forms.
 
-Catalog category, tag, and attribute controls use real WordPress term URLs. Search and sorting remain valid GET forms without JavaScript. AJAX requests are abortable, update browser history only after a successful response, and restore server-authoritative state on Back/Forward.
+The URL-owning catalog uses real WordPress term archive URLs; additional catalogs keep independent state in bounded widget-scoped query keys. Search and sorting remain valid GET forms without JavaScript. AJAX requests are abortable, update browser history only after a successful response, and restore server-authoritative state on Back/Forward.
 
 The plugin does not replace WooCommerce cart validation, notices, fragments, variation logic, or product-type templates.
 
@@ -49,6 +49,20 @@ No. CSS is scoped to plugin roots, and the plugin does not suppress or replace g
 It is a read-only public query. Expiring logged-out nonces are not an authorization boundary and conflict with full-page caching. Immutable query policy is signed by the server, and all visitor-controlled state is independently validated and bounded.
 
 == Changelog ==
+
+= 1.0.0-rc.8 =
+
+* Made catalog search and pagination deep links reload-safe without colliding with WordPress search redirects or the main archive pagination query.
+* Kept search and sort state in crawlable category links so modified clicks and no-JavaScript navigation match AJAX behavior.
+* Gave non-owner catalogs stable scoped URL keys while limiting browser-history ownership to one archive-compatible widget.
+* Fixed WooCommerce price-desc/latest mapping, preserved third-party catalog-visibility filters, and primed thumbnail caches.
+* Rejected duplicate in-flight archive add-to-cart clicks and aligned direct-search document titles with visible results.
+* Split catalog, purchase, and cart asset paths so each widget loads only the frontend runtime it needs.
+* Kept the cart label and localized live item count in a stable accessible-name and status-region contract.
+
+= 1.0.0-rc.7 =
+
+* Limited browser-history ownership to real WooCommerce shop and product-taxonomy archives so embedded catalogs keep their host-page URL.
 
 = 1.0.0-rc.6 =
 

@@ -6,7 +6,7 @@ The plugin is a universal successor to the preserved catalog baseline. Its distr
 
 ## Elementor widgets
 
-- **Aomark Product Catalog** — server-rendered product archive with progressive GET forms and real term/pagination links, enhanced with abortable AJAX search, taxonomy filters, sorting, pagination, browser history, archive titles, and descriptions.
+- **Aomark Product Catalog** — server-rendered product archive with progressive GET forms, real owner term URLs, and independently scoped secondary-catalog state, enhanced with abortable AJAX search, taxonomy filters, sorting, pagination, browser history, archive titles, and descriptions.
 - **Aomark Cart Button** — accessible cart/checkout/custom link with an optional WooCommerce fragment-updated item count.
 - **Aomark Product Purchase** — WooCommerce-native purchase form for simple, variable, grouped, external, and extension-defined product types.
 

@@ -14,6 +14,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget_Base {
 	/**
+	 * Whether this document already assigned its single URL/history owner.
+	 *
+	 * @var bool
+	 */
+	private static $history_owner_claimed = false;
+
+	/**
 	 * Widget identifier.
 	 *
 	 * @return string
@@ -64,7 +71,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 	 * @return array
 	 */
 	public function get_script_depends() {
-		return array( 'aomark-for-woocommerce' );
+		return array( 'aomark-for-woocommerce-catalog' );
 	}
 
 	/**
@@ -242,7 +249,46 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 		$this->add_switch( 'show_result_count', esc_html__( 'Result count', 'aomark-for-woocommerce' ), 'yes' );
 		$this->add_switch( 'show_sorting', esc_html__( 'Sorting', 'aomark-for-woocommerce' ), 'yes' );
 		$this->add_switch( 'show_pagination', esc_html__( 'Pagination', 'aomark-for-woocommerce' ), 'yes' );
+		$this->add_control(
+			'pagination_mid_size',
+			array(
+				'label'       => esc_html__( 'Pages around current', 'aomark-for-woocommerce' ),
+				'type'        => \Elementor\Controls_Manager::NUMBER,
+				'default'     => 1,
+				'min'         => 0,
+				'max'         => 3,
+				'step'        => 1,
+				'description' => esc_html__( 'Numbered links shown on each side of the current page.', 'aomark-for-woocommerce' ),
+				'condition'   => array( 'show_pagination' => 'yes' ),
+			)
+		);
+		$this->add_control(
+			'pagination_end_size',
+			array(
+				'label'       => esc_html__( 'Pages at each edge', 'aomark-for-woocommerce' ),
+				'type'        => \Elementor\Controls_Manager::NUMBER,
+				'default'     => 1,
+				'min'         => 1,
+				'max'         => 3,
+				'step'        => 1,
+				'description' => esc_html__( 'Numbered links retained at both the first and last edge.', 'aomark-for-woocommerce' ),
+				'condition'   => array( 'show_pagination' => 'yes' ),
+			)
+		);
 		$this->add_switch( 'show_archive_description', esc_html__( 'Archive description', 'aomark-for-woocommerce' ), 'yes' );
+		$this->add_control(
+			'archive_description_position',
+			array(
+				'label'     => esc_html__( 'Description position', 'aomark-for-woocommerce' ),
+				'type'      => \Elementor\Controls_Manager::SELECT,
+				'default'   => 'after_products',
+				'options'   => array(
+					'before_products' => esc_html__( 'Before products', 'aomark-for-woocommerce' ),
+					'after_products'  => esc_html__( 'After products', 'aomark-for-woocommerce' ),
+				),
+				'condition' => array( 'show_archive_description' => 'yes' ),
+			)
+		);
 
 		$this->end_controls_section();
 	}
@@ -281,6 +327,19 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 		$this->add_switch( 'show_stock_status', esc_html__( 'Stock status', 'aomark-for-woocommerce' ), '' );
 		$this->add_switch( 'show_add_to_cart', esc_html__( 'WooCommerce purchase action', 'aomark-for-woocommerce' ), 'yes' );
 		$this->add_switch( 'show_details_button', esc_html__( 'Product details action', 'aomark-for-woocommerce' ), 'yes' );
+		$this->add_control(
+			'product_link_target',
+			array(
+				'label'       => esc_html__( 'Product link target', 'aomark-for-woocommerce' ),
+				'type'        => \Elementor\Controls_Manager::SELECT,
+				'default'     => 'same_window',
+				'options'     => array(
+					'same_window' => esc_html__( 'Same window', 'aomark-for-woocommerce' ),
+					'new_window'  => esc_html__( 'New window', 'aomark-for-woocommerce' ),
+				),
+				'description' => esc_html__( 'Applies to product image, title, details, and native navigation actions. Direct add-to-cart stays in the current page.', 'aomark-for-woocommerce' ),
+			)
+		);
 
 		$this->end_controls_section();
 	}
@@ -337,6 +396,24 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 				'label'   => esc_html__( 'Sorting label', 'aomark-for-woocommerce' ),
 				'type'    => \Elementor\Controls_Manager::TEXT,
 				'default' => esc_html__( 'Sort by', 'aomark-for-woocommerce' ),
+			)
+		);
+		$this->add_control(
+			'pagination_previous_text',
+			array(
+				'label'     => esc_html__( 'Previous page label', 'aomark-for-woocommerce' ),
+				'type'      => \Elementor\Controls_Manager::TEXT,
+				'default'   => esc_html__( 'Previous', 'aomark-for-woocommerce' ),
+				'condition' => array( 'show_pagination' => 'yes' ),
+			)
+		);
+		$this->add_control(
+			'pagination_next_text',
+			array(
+				'label'     => esc_html__( 'Next page label', 'aomark-for-woocommerce' ),
+				'type'      => \Elementor\Controls_Manager::TEXT,
+				'default'   => esc_html__( 'Next', 'aomark-for-woocommerce' ),
+				'condition' => array( 'show_pagination' => 'yes' ),
 			)
 		);
 		$this->add_control(
@@ -578,6 +655,115 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 				'selectors' => array(
 					'{{WRAPPER}} .aomark-wc-product-card__actions a' => 'width: {{VALUE}};',
 				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'pagination_alignment',
+			array(
+				'label'     => esc_html__( 'Pagination alignment', 'aomark-for-woocommerce' ),
+				'type'      => \Elementor\Controls_Manager::CHOOSE,
+				'default'   => 'center',
+				'options'   => array(
+					'flex-start' => array( 'title' => esc_html__( 'Left', 'aomark-for-woocommerce' ), 'icon' => 'eicon-h-align-left' ),
+					'center'     => array( 'title' => esc_html__( 'Center', 'aomark-for-woocommerce' ), 'icon' => 'eicon-h-align-center' ),
+					'flex-end'   => array( 'title' => esc_html__( 'Right', 'aomark-for-woocommerce' ), 'icon' => 'eicon-h-align-right' ),
+				),
+				'selectors' => array(
+					'{{WRAPPER}} .aomark-wc-catalog__pagination' => 'justify-content: {{VALUE}};',
+				),
+				'condition' => array( 'show_pagination' => 'yes' ),
+			)
+		);
+
+		$this->add_responsive_control(
+			'pagination_item_gap',
+			array(
+				'label'      => esc_html__( 'Pagination item gap', 'aomark-for-woocommerce' ),
+				'type'       => \Elementor\Controls_Manager::SLIDER,
+				'size_units' => array( 'px', 'rem' ),
+				'range'      => array(
+					'px'  => array( 'min' => 0, 'max' => 32 ),
+					'rem' => array( 'min' => 0, 'max' => 2 ),
+				),
+				'default'    => array( 'size' => 6, 'unit' => 'px' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .aomark-wc-catalog__pagination' => 'gap: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array( 'show_pagination' => 'yes' ),
+			)
+		);
+
+		$this->add_responsive_control(
+			'pagination_top_spacing',
+			array(
+				'label'      => esc_html__( 'Pagination top spacing', 'aomark-for-woocommerce' ),
+				'type'       => \Elementor\Controls_Manager::SLIDER,
+				'size_units' => array( 'px', 'rem' ),
+				'range'      => array(
+					'px'  => array( 'min' => 0, 'max' => 128 ),
+					'rem' => array( 'min' => 0, 'max' => 8 ),
+				),
+				'default'    => array( 'size' => 32, 'unit' => 'px' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .aomark-wc-catalog__pagination' => 'margin-top: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array( 'show_pagination' => 'yes' ),
+			)
+		);
+
+		$this->add_responsive_control(
+			'archive_description_width',
+			array(
+				'label'      => esc_html__( 'Description maximum width', 'aomark-for-woocommerce' ),
+				'type'       => \Elementor\Controls_Manager::SLIDER,
+				'size_units' => array( '%', 'px', 'rem' ),
+				'range'      => array(
+					'%'   => array( 'min' => 20, 'max' => 100 ),
+					'px'  => array( 'min' => 200, 'max' => 1600 ),
+					'rem' => array( 'min' => 12, 'max' => 100 ),
+				),
+				'default'    => array( 'size' => 100, 'unit' => '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .aomark-wc-catalog__description' => 'max-width: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array( 'show_archive_description' => 'yes' ),
+			)
+		);
+
+		$this->add_responsive_control(
+			'archive_description_alignment',
+			array(
+				'label'     => esc_html__( 'Description text alignment', 'aomark-for-woocommerce' ),
+				'type'      => \Elementor\Controls_Manager::CHOOSE,
+				'default'   => 'left',
+				'options'   => array(
+					'left'   => array( 'title' => esc_html__( 'Left', 'aomark-for-woocommerce' ), 'icon' => 'eicon-text-align-left' ),
+					'center' => array( 'title' => esc_html__( 'Center', 'aomark-for-woocommerce' ), 'icon' => 'eicon-text-align-center' ),
+					'right'  => array( 'title' => esc_html__( 'Right', 'aomark-for-woocommerce' ), 'icon' => 'eicon-text-align-right' ),
+				),
+				'selectors' => array(
+					'{{WRAPPER}} .aomark-wc-catalog__description' => 'text-align: {{VALUE}};',
+				),
+				'condition' => array( 'show_archive_description' => 'yes' ),
+			)
+		);
+
+		$this->add_responsive_control(
+			'archive_description_top_spacing',
+			array(
+				'label'      => esc_html__( 'Description top spacing', 'aomark-for-woocommerce' ),
+				'type'       => \Elementor\Controls_Manager::SLIDER,
+				'size_units' => array( 'px', 'rem' ),
+				'range'      => array(
+					'px'  => array( 'min' => 0, 'max' => 128 ),
+					'rem' => array( 'min' => 0, 'max' => 8 ),
+				),
+				'default'    => array( 'size' => 32, 'unit' => 'px' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .aomark-wc-catalog__description' => 'margin-top: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array( 'show_archive_description' => 'yes' ),
 			)
 		);
 
@@ -1269,7 +1455,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 			return;
 		}
 
-		Aomark_For_WooCommerce_Plugin::enqueue_assets();
+		Aomark_For_WooCommerce_Plugin::enqueue_catalog_assets();
 
 		$widget_settings = $this->get_settings_for_display();
 		$settings        = Aomark_For_WooCommerce_Catalog::resolve_widget_settings( $widget_settings );
@@ -1280,14 +1466,32 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 		) {
 			wp_enqueue_script( 'wc-add-to-cart' );
 		}
+		$history_enabled = $this->is_history_enabled( $settings );
+		$url_state_enabled = $history_enabled || $this->is_archive_url_state_enabled();
+		if ( ! $history_enabled ) {
+			$settings['url_scope'] = sanitize_key( $this->get_id() );
+			$settings              = Aomark_For_WooCommerce_Catalog::sanitize_settings( $settings );
+		}
+		$signed          = Aomark_For_WooCommerce_Catalog::create_signed_descriptor( $settings );
+		$settings        = $signed['settings'];
+		if ( ! $signed['valid'] ) {
+			echo '<div class="aomark-wc-catalog__notice" role="alert">'
+				. esc_html__( 'This product catalog is temporarily unavailable.', 'aomark-for-woocommerce' )
+				. '</div>';
+			return;
+		}
+		if ( $history_enabled ) {
+			self::$history_owner_claimed = true;
+			Aomark_For_WooCommerce_Catalog::register_document_title_owner( $settings );
+		}
 		$state           = Aomark_For_WooCommerce_Catalog::get_initial_state( $settings );
 		$query           = Aomark_For_WooCommerce_Catalog::run_query( $settings, $state );
-		if ( $state['page'] > max( 1, (int) $query->max_num_pages ) ) {
-			$state['page'] = max( 1, (int) $query->max_num_pages );
+		$max_pages       = min( Aomark_For_WooCommerce_Catalog::MAX_PAGE, max( 1, (int) $query->max_num_pages ) );
+		if ( $state['page'] > $max_pages ) {
+			$state['page'] = $max_pages;
 			$query         = Aomark_For_WooCommerce_Catalog::run_query( $settings, $state );
 		}
 
-		$signed      = Aomark_For_WooCommerce_Catalog::create_signed_descriptor( $settings );
 		$instance_id = 'aomark-wc-catalog-' . sanitize_html_class( $this->get_id() ) . '-' . wp_unique_id();
 		$filters_id  = $instance_id . '-filters';
 		$results_id  = $instance_id . '-results';
@@ -1297,7 +1501,9 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 			: 'h1';
 		$archive_title = Aomark_For_WooCommerce_Catalog::get_archive_title( $settings, $state );
 		$description   = Aomark_For_WooCommerce_Catalog::get_archive_description_html( $settings, $state['term_id'] );
-		$history_enabled = $this->is_history_enabled();
+		$document_title = '' !== $state['search']
+			? Aomark_For_WooCommerce_Catalog::get_document_title( $settings, $state )
+			: '';
 
 		echo '<section class="aomark-wc-catalog aomark-wc-catalog--sidebar-' . esc_attr( $sidebar_position ) . '"'
 			. ' id="' . esc_attr( $instance_id ) . '"'
@@ -1306,7 +1512,10 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 			. ' data-signature="' . esc_attr( $signed['signature'] ) . '"'
 			. ' data-state="' . esc_attr( wp_json_encode( $state ) ) . '"'
 			. ' data-state-url="' . esc_url( Aomark_For_WooCommerce_Catalog::build_state_url( $settings, $state ) ) . '"'
+			. ' data-document-title="' . esc_attr( $document_title ) . '"'
 			. ' data-history-enabled="' . esc_attr( $history_enabled ? 'true' : 'false' ) . '"'
+			. ' data-url-state-enabled="' . esc_attr( $url_state_enabled ? 'true' : 'false' ) . '"'
+			. ' data-url-scope="' . esc_attr( $settings['url_scope'] ) . '"'
 			. ' data-mobile-breakpoint="' . esc_attr( $settings['mobile_breakpoint'] ) . '">';
 
 		echo '<p class="aomark-wc-catalog__status screen-reader-text" role="status" aria-live="polite" aria-atomic="true"></p>';
@@ -1330,7 +1539,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 			echo '<aside class="aomark-wc-catalog__filters" id="' . esc_attr( $filters_id ) . '">';
 			echo '<button type="button" class="aomark-wc-catalog__filters-close" aria-label="' . esc_attr__( 'Close product filters', 'aomark-for-woocommerce' ) . '">×</button>';
 			echo '<div class="aomark-wc-catalog__categories-slot">';
-			echo Aomark_For_WooCommerce_Catalog::get_categories_html( $settings, $state['term_id'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo Aomark_For_WooCommerce_Catalog::get_categories_html( $settings, $state ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo '</div></aside>';
 		}
 
@@ -1342,6 +1551,11 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 		echo Aomark_For_WooCommerce_Catalog::get_sorting_html( $settings, $state ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 
+		if ( $settings['show_archive_description'] && 'before_products' === $settings['archive_description_position'] ) {
+			echo '<div class="aomark-wc-catalog__description"' . ( '' === $description ? ' hidden' : '' ) . '>'
+				. wp_kses_post( $description ) . '</div>';
+		}
+
 		echo '<h2 id="' . esc_attr( $results_id ) . '" class="aomark-wc-catalog__results-heading screen-reader-text" tabindex="-1">'
 			. esc_html__( 'Product results', 'aomark-for-woocommerce' ) . '</h2>';
 		echo '<div class="aomark-wc-catalog__results" aria-busy="false" aria-labelledby="' . esc_attr( $results_id ) . '">';
@@ -1351,7 +1565,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 		echo Aomark_For_WooCommerce_Catalog::get_pagination_html( $query, $settings, $state ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 
-		if ( $settings['show_archive_description'] ) {
+		if ( $settings['show_archive_description'] && 'after_products' === $settings['archive_description_position'] ) {
 			echo '<div class="aomark-wc-catalog__description"' . ( '' === $description ? ' hidden' : '' ) . '>'
 				. wp_kses_post( $description ) . '</div>';
 		}
@@ -1362,12 +1576,34 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 	/**
 	 * Determine whether this render may own the browser history.
 	 *
-	 * Elementor edit and preview renders are embedded tooling surfaces. Catalog
-	 * interactions remain functional there, but must never replace their URLs.
+	 * Elementor edit/preview surfaces and ordinary embedded pages keep their own
+	 * URLs. Only a real WooCommerce archive can reconstruct pushed catalog URLs
+	 * after reload and therefore qualify for history ownership.
+	 *
+	 * @param array $settings Resolved catalog settings.
+	 * @return bool
+	 */
+	private function is_history_enabled( $settings ) {
+		if ( ! $this->is_archive_url_state_enabled() ) {
+			return false;
+		}
+
+		if (
+			self::$history_owner_claimed
+			|| ! Aomark_For_WooCommerce_Catalog::represents_current_archive( $settings )
+		) {
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether this is a public WooCommerce archive that may retain scoped state.
 	 *
 	 * @return bool
 	 */
-	private function is_history_enabled() {
+	private function is_archive_url_state_enabled() {
 		if ( is_preview() ) {
 			return false;
 		}
@@ -1389,7 +1625,8 @@ class Aomark_For_WooCommerce_Elementor_Product_Catalog extends \Elementor\Widget
 			return false;
 		}
 
-		return true;
+		return ( function_exists( 'is_shop' ) && is_shop() )
+			|| ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() );
 	}
 
 	/**

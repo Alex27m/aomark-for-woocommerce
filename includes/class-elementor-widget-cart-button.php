@@ -64,7 +64,7 @@ class Aomark_For_WooCommerce_Elementor_Cart_Button extends \Elementor\Widget_Bas
 	 * @return array
 	 */
 	public function get_script_depends() {
-		return array( 'aomark-for-woocommerce' );
+		return array();
 	}
 
 	/**
@@ -377,26 +377,35 @@ class Aomark_For_WooCommerce_Elementor_Cart_Button extends \Elementor\Widget_Bas
 		}
 
 		$destination = $this->get_destination_attributes( $settings );
-		Aomark_For_WooCommerce_Plugin::enqueue_assets( $show_count );
+		Aomark_For_WooCommerce_Plugin::enqueue_cart_assets( $show_count );
+
+		$instance_id = wp_unique_id( 'aomark-wc-cart-link-' );
+		$label_id    = $instance_id . '-label';
+		$count_id    = $instance_id . '-count';
+		$labelled_by = $label_id;
+		if ( $show_count ) {
+			$labelled_by .= ' ' . $count_id;
+		}
 
 		echo '<div class="aomark-wc-cart-widget">';
-		echo '<a class="aomark-wc-cart-link" href="' . esc_url( $destination['url'] ) . '" aria-label="' . esc_attr( $aria_label )
+		echo '<a class="aomark-wc-cart-link" href="' . esc_url( $destination['url'] ) . '" aria-labelledby="' . esc_attr( $labelled_by )
 			. '" data-hide-empty="' . ( $hide_empty ? 'true' : 'false' ) . '"'
 			. ( $destination['target'] ? ' target="_blank"' : '' )
 			. ( $destination['rel'] ? ' rel="' . esc_attr( $destination['rel'] ) . '"' : '' ) . '>';
+		echo '<span id="' . esc_attr( $label_id ) . '" class="screen-reader-text">' . esc_html( $aria_label ) . '</span>';
 
 		$icon_position = isset( $settings['icon_position'] ) && 'after' === $settings['icon_position'] ? 'after' : 'before';
 		if ( $show_icon && 'before' === $icon_position ) {
 			echo Aomark_For_WooCommerce_Cart::get_cart_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		if ( $show_label && '' !== $label ) {
-			echo '<span class="aomark-wc-cart-link__label">' . esc_html( $label ) . '</span>';
+			echo '<span class="aomark-wc-cart-link__label" aria-hidden="true">' . esc_html( $label ) . '</span>';
 		}
 		if ( $show_icon && 'after' === $icon_position ) {
 			echo Aomark_For_WooCommerce_Cart::get_cart_icon_svg(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		if ( $show_count ) {
-			echo Aomark_For_WooCommerce_Cart::get_count_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo Aomark_For_WooCommerce_Cart::get_count_shell_html( $hide_empty, $count_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
 		echo '</a></div>';
