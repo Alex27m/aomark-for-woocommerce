@@ -27,6 +27,10 @@ stranica. Nema rezervisan WordPress.org slug, SVN repo niti directory listing.
 | Fajlovi | 12 |
 | Wrapper | jedan `aomark-for-woocommerce/` direktorijum |
 | Build | deterministički; dva uzastopna builda imaju isti hash i veličinu |
+| Qualification/source commit | `57e457fe9ba4381363b29cf2e72ea756503706bd` |
+| Recovery bundle | `aomark-for-woocommerce-git-1.0.0-submission-20260729.bundle`, 174.858 B |
+| Bundle SHA-256 | `C679CD3AF5F720A5B4CDA480043C88474C5702BEC31E762CB4ECCBBFC815D8DC` |
+| Bundle verify | PASS, complete history |
 
 ZIP sadrži samo javni runtime/readme/license allowlist. Ne sadrži repo
 `README.md`, docs, tests, scripts, logove, source mapove, nested ZIP, Veltom

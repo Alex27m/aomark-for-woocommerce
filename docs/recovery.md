@@ -114,6 +114,53 @@ git bundle verify $rc8Bundle
 git bundle list-heads $rc8Bundle
 ```
 
+### 2.2 `1.0.0` WordPress.org submission checkpoint
+
+Posle finalnih metadata, current/minimum exact-ZIP i WordPress.org package
+provera napravljen je zaseban submission recovery checkpoint. On ne zamenjuje
+Veltom baseline ni RC8 bundle.
+
+| Stavka | Vrednost |
+|---|---|
+| Qualification/source commit | `57e457fe9ba4381363b29cf2e72ea756503706bd` |
+| Kandidat ZIP | `dist/aomark-for-woocommerce.zip` |
+| ZIP bajtovi | 275.575 |
+| ZIP SHA-256 | `F8B6AEC898375F977523DCBE390E8D5FC20F35D2E5D93E7925229C98F0C73A75` |
+| Package fajlovi | 12, jedan `aomark-for-woocommerce/` wrapper |
+| Deterministički build | PASS, dva uzastopna builda imaju isti broj bajtova i SHA-256 |
+| Current exact-ZIP QA | PASS |
+| Declared-minimum exact-ZIP QA | PASS |
+| Plugin Check | PASS, sve kategorije i Error/Warning: `Checks complete. No errors found.` |
+| Readme validator | PASS, bez error-a i warning-a |
+| Git bundle | `aomark-for-woocommerce-git-1.0.0-submission-20260729.bundle` |
+| Bundle bajtovi | 174.858 |
+| Bundle SHA-256 | `C679CD3AF5F720A5B4CDA480043C88474C5702BEC31E762CB4ECCBBFC815D8DC` |
+| Bundle verify | PASS, complete history |
+| Git remote/public push | Nema remote-a; nije pushovano |
+| Release tag | Nije napravljen dok public-release HOLD ostaje otvoren |
+
+Bundle sadrži:
+
+```text
+57e457fe9ba4381363b29cf2e72ea756503706bd refs/heads/feature/m7-03-universal-aomark-woocommerce
+ebbbbbf2906389bb5b364d4dadd601840e9192cd refs/heads/main
+4a24277a0df31df00cfdf4172cf84eea6cd52f20 refs/tags/veltom-baseline-1.0.17
+```
+
+Za proveru:
+
+```powershell
+$submissionBundle = "D:\Aomark Development\Aomark Software\Backups\M7-Aomark-for-WooCommerce\aomark-for-woocommerce-git-1.0.0-submission-20260729.bundle"
+Get-FileHash -Algorithm SHA256 -LiteralPath $submissionBundle
+git bundle verify $submissionBundle
+git bundle list-heads $submissionBundle
+```
+
+Ovaj manifest-only zapis je commitovan posle kreiranja bundle-a i zato nije
+deo njegovog HEAD-a; time se izbegava self-hash rekurzija. Bundle sadrži sav
+`1.0.0` runtime, package tooling, QA blueprint i submission handoff dokaz kroz
+qualification commit iz tabele.
+
 ## 3. Source manifest
 
 | Fajl | Bajtovi | SHA-256 |
