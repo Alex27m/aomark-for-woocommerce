@@ -1,6 +1,6 @@
 # Aomark for WooCommerce — M7-02/M7-03 specifikacija
 
-Status: radna specifikacija  
+Status: M7-02 specifikacija završena; M7-03 implementacija/QA u toku
 Datum: 2026-07-29  
 Scope: M7-02 specifikacija i M7-03 rebrand, univerzalizacija, Git/CI i razvoj
 
@@ -111,11 +111,15 @@ Product Archive:
 
 - Archive/Query: auto-detect, base category, products per page, default sort;
 - Filters: search, search button, categories, result count, sorting;
-- Pagination: enable, labels, window/edge ponašanje;
-- Description: enable, shop/category source i položaj u widgetu;
+- Pagination: enable, Previous/Next labels i bounded current/edge window
+  (`0–3` susedne i `1–3` edge stranice);
+- Description: enable, shop/category source i položaj pre ili posle product
+  rezultata;
 - Product Card: image, category, title, excerpt, price, details i add-to-cart;
 - Labels: svi user-facing tekstovi kao localizable defaults;
-- Product Actions: simple add, option-product destination i target behavior.
+- Product Actions: simple add, native option-product destination i isti/novi
+  window target za navigacione product linkove. Novi window uvek dodaje
+  `noopener`; direct add-to-cart nikada ne dobija `_blank`.
 
 Product Add to Cart:
 
@@ -138,8 +142,8 @@ Cart Button:
 - image ratio i object-fit;
 - card content/footer alignment;
 - button group direction i width;
-- pagination alignment i spacing;
-- archive description position i width.
+- responsive pagination alignment, item gap i top spacing;
+- responsive archive description maximum width, text alignment i top spacing.
 
 Sve geometrijske kontrole koje realno variraju po viewportu moraju koristiti
 Elementor responsive control API. Desktop, tablet i mobile vrednosti moraju
@@ -174,10 +178,12 @@ jednu nekontrolisanu sekciju. Selektori moraju biti ograničeni na Elementor
   `get_term_link()`.
 - “All products” koristi `wc_get_page_permalink( 'shop' )` ili validan product
   archive fallback.
-- Category putanja je stvarna archive putanja; plugin query parametri ne smeju
-  da glume taxonomy URL.
-- Search, sort i page koriste standardne WordPress/WooCommerce parametre
-  (`s`, `post_type=product`, `orderby`, `paged`) i RFC 3986 kodiranje.
+- URL-owner category putanja je stvarna WooCommerce archive putanja; plugin
+  query parametri ne smeju da glume njegov taxonomy URL.
+- Sort koristi standardni WooCommerce `orderby`, dok nezavisni Aomark search i
+  pagination koriste bounded `aomark_search` i `aomark_page` parametre sa RFC
+  3986 kodiranjem. Time widget state ne aktivira WordPress exact-search redirect
+  niti 404 glavnog archive query-ja kada se products-per-page vrednosti razlikuju.
 - Default vrednosti se ne upisuju nepotrebno u URL.
 - Nepovezani parametri koje stranica već ima ne smeju nestati.
 - Passthrough je potpisan i ograničen na najviše 16 kratkih scalar parametara;
@@ -187,9 +193,12 @@ jednu nekontrolisanu sekciju. Selektori moraju biti ograničeni na Elementor
 - Back/Forward rekonstruišu state i UI bez dodatnog history unosa.
 - Modified click, middle click, copy link i otvoren novi tab ostaju normalno
   browser ponašanje.
-- Samo jedan katalog po dokumentu je podrazumevani URL owner. Više widgeta
-  mora imati eksplicitni connection/history scope; ne smeju međusobno
-  preuzimati request, DOM ili history state.
+- Samo jedan archive-kompatibilan katalog po dokumentu je URL owner i jedini
+  menja stvarnu shop/taxonomy putanju i `document.title`. Ostali katalozi
+  koriste stabilne `aomark_term|page|search|orderby_<widget-scope>` ključeve na
+  trenutnoj owner putanji, ignorišu globalni queried term i čuvaju sopstveni
+  state kroz no-JS, modified click, reload i Back/Forward. Ako scoped term nije
+  naveden, non-owner deterministički polazi od svog konfigurisanog base termina.
 - AJAX može uskladiti vidljivi archive title i `document.title` sa
   server-authoritative state-om. Plugin ne prepisuje `<link rel="canonical">`,
   SEO meta ili structured data; SEO plugin/theme ostaju vlasnici tih podataka.
@@ -228,6 +237,8 @@ jednu nekontrolisanu sekciju. Selektori moraju biti ograničeni na Elementor
 - Ceo request, descriptor, page, products-per-page i search length imaju
   eksplicitne granice. Oversized request ili nevalidan descriptor se odbija
   pre `WP_Query`; bounded state se normalizuje deterministički.
+- Javna page vrednost je `1..min(1000, query max_num_pages)`. Vrednosti iznad
+  1000 nisu navigabilne niti se prosleđuju kao neograničen query input.
 - Sort vrednosti su allowlistovane.
 - Samo `publish`, catalog-visible i prema WooCommerce postavkama dozvoljeni
   proizvodi ulaze u public rezultat.
@@ -252,6 +263,9 @@ jednu nekontrolisanu sekciju. Selektori moraju biti ograničeni na Elementor
 - Dvostruki click ili ponovljeni response ne dodaje nenamernu dodatnu stavku.
 - `_blank` link ima `noopener`; podrazumevani target ne sme biti
   client-specific.
+- Product target kontrola važi za plugin-owned image/title/details linkove i
+  native loop akcije koje navigiraju. Simple purchasable/in-stock direct-add
+  ostaje u trenutnom dokumentu.
 - Plugin koristi WooCommerce cart/session API i nikada ne hardkoduje cart
   slug.
 
@@ -316,7 +330,8 @@ Cilj je WCAG 2.2 AA za plugin-owned UI.
   sme uvoditi nepotreban neindeksiran puni meta scan kada WooCommerce nudi
   lookup put.
 - Nema N+1 učitavanja slika, termina ili product objekata po kartici.
-- Products-per-page, category tree i pagination window su bounded.
+- Products-per-page, category tree, page (`MAX_PAGE = 1000`) i pagination
+  window su bounded.
 - Asseti se registruju idempotentno i učitavaju jednom.
 - Nema remote fonta, icon biblioteke ili CDN runtime zavisnosti.
 - Candidate performance se meri na istom hostu i datasetu kao baseline.

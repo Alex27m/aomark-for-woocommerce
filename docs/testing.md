@@ -50,12 +50,16 @@ Pre candidate instalacije još se moraju popisati:
 
 - Node.js 26.4.0 i npm 11.17.0 postoje.
 - Bundled PHP 8.3.32 i 8.5.8 postoje i pogodni su za lint/standalone testove.
+- Svih 11 PHP source i QA fajlova prolazi native PHP 8.3.32 i 8.5.8 lint.
+- Svih sedam PHP fajlova iz izgrađenog RC8 ZIP-a prolazi parser stvarnog
+  PHP 7.4.33 WebAssembly runtime-a.
 - Nema lokalnog WordPressa, Docker/wp-env, LocalWP, WP-CLI, Composer, MySQL,
   Playwright projekta ili PHPUnit konfiguracije.
 - PHP buildovi nemaju sve ekstenzije potrebne za autoritativan native
   WordPress runtime.
-- Trenutni Veltom source prolazi PHP 8.3/8.5 lint nad 6 PHP fajlova i
-  `node --check assets/js/catalog.js`.
+- PHP 7.4 exact-ZIP Storefront Blueprint proces završen je bez fatal error-a,
+  ali taj process-level dokaz nije pun browser acceptance ili autoritativni
+  integration sign-off.
 
 ### 2.3 Neutralni setup
 
@@ -202,7 +206,7 @@ Stage A je PASS kada:
 
 ### B0. Brzi lokalni Playground loop
 
-Kada postoji `tests/qa/neutral-blueprint.json`, Windows komanda je:
+Source-mount Hello Elementor komanda je:
 
 ```powershell
 & "C:\Program Files\nodejs\npx.cmd" @wp-playground/cli@latest server `
@@ -216,8 +220,47 @@ Kada postoji `tests/qa/neutral-blueprint.json`, Windows komanda je:
   --port=9400
 ```
 
-Ova komanda preuzima runtime/dependencies i nije pokrenuta ovim dokumentacionim
-taskom. Blueprint mora pinovati/provizionisati:
+Za clean install iz izgrađenog ZIP-a na Storefront temi koristi se zaseban
+Blueprint i dva VFS mount-a:
+
+```powershell
+& "C:\Program Files\nodejs\npx.cmd" @wp-playground/cli@latest server `
+  --wp=latest `
+  --php=8.3 `
+  --blueprint=tests/qa/neutral-zip-storefront-blueprint.json `
+  --blueprint-may-read-adjacent-files `
+  --mount="dist:/tmp/aomark-dist" `
+  --mount="tests/qa:/tmp/aomark-qa" `
+  --login `
+  --skip-browser `
+  --port=9400
+```
+
+Prvi mount izlaže tačan `dist/aomark-for-woocommerce.zip` Blueprint VFS putanji
+`/tmp/aomark-dist/aomark-for-woocommerce.zip`; drugi izlaže fixture
+`/tmp/aomark-qa/neutral-fixture.php`. Source-mount Hello functional slice je
+izvršen. Exact-ZIP Storefront Blueprint proces izvršen je i na PHP 7.4.33 bez
+fatal error-a, ali bez punog PHP 7.4 browser acceptance run-a; zato samo
+declared-minimum integration gate ostaje otvoren. Exact-ZIP PHP 8.3 Storefront
+browser matrica je prošla za kandidat zapisan u odgovarajućem QA evidence-u.
+
+Fresh-server anonymous AJAX i functional concurrency smoke pokreće se tek kada
+CLI ispiše `Ready!`, pre Plugin Check-a:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+  -File ".\tests\qa\security-concurrency.ps1" `
+  -BaseUrl "http://127.0.0.1:9401" `
+  -Concurrency 20
+```
+
+Aktuelni RC8 rezultat je PASS: method guard `405`, validni signed request
+`200`, tampered/unknown input `400`, oversized input `413`, bez AJAX auth
+cookies i 20/20 uspešnih paralelnih read-only payload-a. Ovo je lokalni
+WASM/SQLite functional smoke, ne Lighthouse/performance ili MySQL kvalifikacija.
+
+Playground komande mogu preuzeti runtime/dependencies. Blueprint mora
+pinovati/provizionisati:
 
 - WooCommerce;
 - Elementor;
@@ -389,6 +432,12 @@ integritet server-owned query politike, ne visitor autentifikacija, tajnost ili
 rate limit. Svaki visitor-controlled state element zato se zasebno validira i
 ograničava, a rezultat uvek ostaje samo javni catalog output.
 
+Za aktuelni exact RC8 ZIP fresh-server prolaz iz
+`tests/qa/security-concurrency.ps1` je potvrdio SEC-02/03/08/11/13/23 runtime
+slice i request-shape/byte granice: svih 20/20 paralelnih read-only zahteva
+vratilo je HTTP 200 i validan page-2 payload. Detaljni statusi, hash kandidata i
+debug post-check zapisani su u `docs/qa/2026-07-29-neutral-stage-b.md`.
+
 ## 11. Performance metod
 
 ### 11.1 Merenje
@@ -440,6 +489,14 @@ foreach ($runtime in $runtimes) {
   }
 }
 ```
+
+Rezultat za aktuelni source/QA skup: **PASS**, 11/11 PHP fajlova na PHP 8.3.32
+i 11/11 na PHP 8.5.8.
+
+Declared-minimum parser provera nad tačnim izgrađenim paketom: **PASS**, svih
+7/7 upakovanih PHP fajlova parsirano je stvarnim PHP 7.4.33 WebAssembly
+runtime-om. Ovo potvrđuje PHP 7.4 sintaksu paketa, ali ne zamenjuje WordPress,
+WooCommerce i browser integration matricu na declared-minimum stack-u.
 
 JavaScript syntax:
 
@@ -527,7 +584,12 @@ workaround i owner odluku.
 
 ## 15. Finalni go/no-go
 
-GO za release-candidate packaging postoji samo kada:
+Deterministički ZIP sme se izgraditi i koristiti za lokalni/package i
+disposable neutralni QA pre završnog sign-off-a. Uspešan build nije dozvola za
+Veltom install: za njega su svež site snapshot i Elementor template/export
+obavezan prethodni recovery gate.
+
+GO za završni release-candidate sign-off postoji samo kada:
 
 - recovery hashovi i site restore plan su zeleni;
 - Stage A Veltom QA je PASS;
