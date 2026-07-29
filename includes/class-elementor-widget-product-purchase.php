@@ -14,6 +14,20 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widget_Base {
 	/**
+	 * Stock HTML suppression mode while WooCommerce renders a native form.
+	 *
+	 * @var string
+	 */
+	private static $stock_filter_mode = 'none';
+
+	/**
+	 * Parent product whose native duplicate stock line is suppressed.
+	 *
+	 * @var int
+	 */
+	private static $stock_filter_product_id = 0;
+
+	/**
 	 * Widget ID.
 	 *
 	 * @return string
@@ -432,6 +446,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 		}
 
 		$show_purchase_form = self::enabled( $settings, 'show_purchase_form', true );
+		$show_stock         = self::enabled( $settings, 'show_stock', true );
 		Aomark_For_WooCommerce_Plugin::enqueue_assets();
 		if ( $show_purchase_form && $product->is_type( 'variable' ) && wp_script_is( 'wc-add-to-cart-variation', 'registered' ) ) {
 			wp_enqueue_script( 'wc-add-to-cart-variation' );
@@ -465,7 +480,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 				woocommerce_template_single_excerpt();
 				echo '</div>';
 			}
-			if ( self::enabled( $settings, 'show_stock', true ) ) {
+			if ( $show_stock ) {
 				$stock_html = wc_get_stock_html( $product );
 				if ( $stock_html ) {
 					echo '<div class="aomark-wc-purchase__stock">' . wp_kses_post( $stock_html ) . '</div>';
@@ -473,7 +488,7 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 			}
 			if ( $show_purchase_form ) {
 				echo '<div class="aomark-wc-purchase__form">';
-				woocommerce_template_single_add_to_cart();
+				self::render_native_purchase_form( $product, $show_stock );
 				echo '</div>';
 			}
 			if ( self::enabled( $settings, 'show_meta', false ) ) {
@@ -497,6 +512,64 @@ class Aomark_For_WooCommerce_Elementor_Product_Purchase extends \Elementor\Widge
 				$GLOBALS['product'] = $previous_product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Restore the WooCommerce core global.
 			}
 		}
+	}
+
+	/**
+	 * Render WooCommerce's product-type form without duplicating the parent stock
+	 * line. When stock is enabled, child variation/grouped-product availability is
+	 * preserved; when disabled, the control suppresses every native stock line.
+	 *
+	 * @param WC_Product $product Product being rendered.
+	 * @param bool       $show_stock Whether stock availability is enabled.
+	 * @return void
+	 */
+	private static function render_native_purchase_form( $product, $show_stock ) {
+		$previous_mode       = self::$stock_filter_mode;
+		$previous_product_id = self::$stock_filter_product_id;
+
+		self::$stock_filter_mode       = $show_stock ? 'parent' : 'all';
+		self::$stock_filter_product_id = absint( $product->get_id() );
+		add_filter(
+			'woocommerce_get_stock_html', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Temporarily scopes WooCommerce's native stock renderer.
+			array( __CLASS__, 'filter_native_stock_html' ),
+			100,
+			2
+		);
+
+		try {
+			woocommerce_template_single_add_to_cart();
+		} finally {
+			remove_filter(
+				'woocommerce_get_stock_html', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Restore WooCommerce's native stock renderer.
+				array( __CLASS__, 'filter_native_stock_html' ),
+				100
+			);
+			self::$stock_filter_mode       = $previous_mode;
+			self::$stock_filter_product_id = $previous_product_id;
+		}
+	}
+
+	/**
+	 * Filter native stock HTML only during this widget's synchronous form render.
+	 *
+	 * @param string     $html Stock HTML.
+	 * @param WC_Product $product Product associated with the availability line.
+	 * @return string
+	 */
+	public static function filter_native_stock_html( $html, $product ) {
+		if ( 'all' === self::$stock_filter_mode ) {
+			return '';
+		}
+
+		if (
+			'parent' === self::$stock_filter_mode
+			&& $product instanceof WC_Product
+			&& absint( $product->get_id() ) === self::$stock_filter_product_id
+		) {
+			return '';
+		}
+
+		return $html;
 	}
 
 	/**

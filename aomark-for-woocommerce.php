@@ -3,7 +3,7 @@
  * Plugin Name: Aomark for WooCommerce
  * Plugin URI: https://aomark.com/
  * Description: Theme-neutral WooCommerce catalog, product purchase, and cart widgets for Elementor.
- * Version: 1.0.0-rc.2
+ * Version: 1.0.0-rc.3
  * Author: Aomark Digital LLC
  * Author URI: https://aomark.com/
  * Text Domain: aomark-for-woocommerce
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AOMARK_FOR_WOOCOMMERCE_VERSION', '1.0.0-rc.2' );
+define( 'AOMARK_FOR_WOOCOMMERCE_VERSION', '1.0.0-rc.3' );
 define( 'AOMARK_FOR_WOOCOMMERCE_FILE', __FILE__ );
 define( 'AOMARK_FOR_WOOCOMMERCE_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AOMARK_FOR_WOOCOMMERCE_URL', plugin_dir_url( __FILE__ ) );

@@ -4,7 +4,7 @@ Tags: woocommerce, elementor, product catalog, ajax filters, cart
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.0-rc.2
+Stable tag: 1.0.0-rc.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,10 @@ No. CSS is scoped to plugin roots, and the plugin does not suppress or replace g
 It is a read-only public query. Expiring logged-out nonces are not an authorization boundary and conflict with full-page caching. Immutable query policy is signed by the server, and all visitor-controlled state is independently validated and bounded.
 
 == Changelog ==
+
+= 1.0.0-rc.3 =
+
+* Prevented duplicate parent stock output in native product purchase forms while preserving variation availability.
 
 = 1.0.0-rc.2 =
 

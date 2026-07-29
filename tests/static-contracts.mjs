@@ -146,6 +146,16 @@ assert.match(
 	/wp_enqueue_scripts['"]\s*,\s*array\(\s*\$this\s*,\s*['"]maybe_enqueue_shortcode_styles['"]\s*\)/,
 	'Shortcode CSS must be detected before wp_head prints styles.',
 );
+assert.match(
+	phpSource,
+	/['"]woocommerce_get_stock_html['"]/,
+	'The product purchase widget must scope WooCommerce stock output to avoid duplicate parent availability.',
+);
+assert.match(
+	phpSource,
+	/function\s+filter_native_stock_html\(/,
+	'The product purchase widget must retain its scoped native stock filter.',
+);
 
 assert.match(phpSource, /['"]AomarkWooConfig['"]/, 'PHP must publish the canonical JavaScript config object.');
 assert.match(javascriptSource, /\bAomarkWooConfig\b/, 'Frontend JavaScript must consume the canonical config object.');
