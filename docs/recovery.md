@@ -1,7 +1,7 @@
 # Veltom 1.0.17 baseline i recovery
 
-Datum zaštite: 2026-07-29  
-Baseline: Veltom Catalog Widgets 1.0.17  
+Datum zaštite: 2026-07-29
+Baseline: Veltom Catalog Widgets 1.0.17
 Namena: nepromenljiv source/recovery oslonac pre M7-03 univerzalizacije
 
 ## 1. Kanonski Git oslonci
@@ -60,6 +60,46 @@ D:\Aomark Development\Aomark Software\Backups\M7-Aomark-for-WooCommerce\veltom-c
 ```
 
 Svih devet snapshot fajlova je 2026-07-29 byte-identical sa baseline checkoutom.
+
+### 2.1 RC8 razvojni checkpoint
+
+Posle RC8 implementacije i neutralne kvalifikacije napravljen je dodatni
+recovery checkpoint. On ne menja niti zamenjuje gornji immutable Veltom
+baseline.
+
+| Stavka | Vrednost |
+|---|---|
+| RC8 runtime/test commit | `306490431fc2a6528c0bbd2efb65520644d5b354` |
+| RC8 QA/spec commit | `383ce5f9729c1bf27bb925a67192f458d7a3f8c3` |
+| Kandidat ZIP | `dist/aomark-for-woocommerce.zip` |
+| ZIP bajtovi | 279,347 |
+| ZIP SHA-256 | `9529D0E7BD443226388BF42A97AC0A1F7F8FC920F4FE89E8B018A6E596E65719` |
+| Deterministički build | PASS, dva uzastopna builda imaju isti broj bajtova i SHA-256 |
+| RC8 Git bundle | `aomark-for-woocommerce-git-rc8-20260729.bundle` |
+| Bundle bajtovi | 162,552 |
+| Bundle SHA-256 | `FCA6225FC43443EA2A63C979AAB114DA06883E237CC8FBC0B6D12121E8493338` |
+| Bundle verify | PASS, complete history |
+
+RC8 bundle sadrži:
+
+```text
+383ce5f9729c1bf27bb925a67192f458d7a3f8c3 refs/heads/feature/m7-03-universal-aomark-woocommerce
+ebbbbbf2906389bb5b364d4dadd601840e9192cd refs/heads/main
+4a24277a0df31df00cfdf4172cf84eea6cd52f20 refs/tags/veltom-baseline-1.0.17
+383ce5f9729c1bf27bb925a67192f458d7a3f8c3 HEAD
+```
+
+Bundle time obuhvata sav RC8 runtime/test kod i QA/spec evidence kroz
+`383ce5f`. Ovaj manifest-only zapis njegovog hash-a namerno dolazi posle
+bundle-a i zato nije deo tog bundle HEAD-a; time se izbegava nerešiva
+self-hash rekurzija. Za proveru:
+
+```powershell
+$rc8Bundle = "D:\Aomark Development\Aomark Software\Backups\M7-Aomark-for-WooCommerce\aomark-for-woocommerce-git-rc8-20260729.bundle"
+Get-FileHash -Algorithm SHA256 -LiteralPath $rc8Bundle
+git bundle verify $rc8Bundle
+git bundle list-heads $rc8Bundle
+```
 
 ## 3. Source manifest
 
@@ -208,4 +248,3 @@ manifest čuvaju se najmanje do:
 3. isteka dogovorenog rollback retention perioda.
 
 Njihovo kasnije uklanjanje je zasebna, eksplicitna odluka.
-

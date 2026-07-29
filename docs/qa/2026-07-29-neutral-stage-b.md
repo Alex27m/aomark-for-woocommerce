@@ -132,7 +132,8 @@ pa je security dokaz odvojen od ranije platform-specifične kontaminacije.
 | Baseline Git bundle SHA-256 | `4317BCE7C1FFC8FC327E7847754702DB9D5B7DBE354D81031ABDE58C49F9B8D3` |
 | Exact RC8 kandidat ZIP | 279347 B |
 | Exact RC8 kandidat ZIP SHA-256 | `9529D0E7BD443226388BF42A97AC0A1F7F8FC920F4FE89E8B018A6E596E65719` |
-| Finalni post-RC8 recovery bundle | Nije još generisan/zabeležen |
+| Post-RC8 recovery bundle | `aomark-for-woocommerce-git-rc8-20260729.bundle`, 162552 B |
+| Post-RC8 bundle SHA-256 | `FCA6225FC43443EA2A63C979AAB114DA06883E237CC8FBC0B6D12121E8493338`; `git bundle verify` PASS |
 
 Node 20.20.2 portable ZIP je pre upotrebe upoređen sa zvaničnim Node
 SHASUMS fajlom; SHA-256 je
@@ -169,5 +170,5 @@ Ovo potvrđuje lokalni QA runtime artefakt, ne Aomark release paket.
 4. Pokrenuti PHP 7.4 WordPress/WooCommerce i MySQL-backed integration run.
 5. Izvršiti zoom, axe i screen-reader proveru, zatim performance dataset
    gateove.
-6. Napraviti finalni post-RC8 recovery bundle i završiti legal/ownership
-   odluku pre bilo kakvog public release-a.
+6. Završiti legal/ownership odluku pre bilo kakvog public release-a; postojeći
+   post-RC8 recovery bundle i immutable baseline zadržati do isteka retentiona.
